@@ -384,7 +384,7 @@ class WaveDeckDaemon:
             if self.clients:
                 frame = await asyncio.to_thread(self.audio.read_frame_bytes)
                 await self.broadcast_bytes(frame)
-            await asyncio.sleep(1.0 / 25.0)
+            await asyncio.sleep(1.0 / 15.0)
 
     async def sdr_loop(self) -> None:
         if not self.sdr:
@@ -393,7 +393,7 @@ class WaveDeckDaemon:
             if self.clients:
                 frame = await asyncio.to_thread(self.sdr.read_frame_bytes)
                 await self.broadcast_bytes(frame)
-            await asyncio.sleep(1.0 / 60.0)
+            await asyncio.sleep(1.0 / 30.0)
 
     async def run(self) -> None:
         self.driver.connect()

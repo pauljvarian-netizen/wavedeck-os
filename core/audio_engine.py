@@ -65,7 +65,8 @@ class AudioEngine:
             return
 
         try:
-            cmd = ["arecord", "-D", self.alsa_dev, "-f", "S16_LE", "-r", str(self.sample_rate), "-c", "1", "-t", "raw", "-q"]
+            use_dev = "default" if subprocess.call(["arecord", "-D", "default", "-d", "1", "/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0 else self.alsa_dev
+            cmd = ["arecord", "-D", use_dev, "-f", "S16_LE", "-r", str(self.sample_rate), "-c", "1", "-t", "raw", "-q"]
             self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self._running = True
             self.active = True

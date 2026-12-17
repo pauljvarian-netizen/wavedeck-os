@@ -73,7 +73,7 @@ async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
     queue: asyncio.Queue = asyncio.Queue()
     loop = asyncio.get_running_loop()
     transport, _ = await loop.create_datagram_endpoint(
-        lambda: UDPProtocol(queue), local_addr=(udp_host, udp_port)
+        lambda: UDPProtocol(queue), local_addr=(udp_host, udp_port), reuse_address=True
     )
     log.info(f"Listening for WSJT-X / JS8Call UDP packets on {udp_host}:{udp_port}")
 
@@ -105,7 +105,7 @@ async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="WaveDeck OS WSJT-X/JS8Call UDP Spot Plugin")
     ap.add_argument("--ws", default="ws://127.0.0.1:8765", help="WaveDeck WebSocket bus URL")
-    ap.add_argument("--udp-host", default="127.0.0.1", help="WSJT-X UDP bind host")
+    ap.add_argument("--udp-host", default="0.0.0.0", help="WSJT-X UDP bind host")
     ap.add_argument("--udp-port", type=int, default=2237, help="WSJT-X UDP port (default: 2237)")
     args = ap.parse_args()
     try:
