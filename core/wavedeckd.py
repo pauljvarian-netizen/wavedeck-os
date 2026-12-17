@@ -7,7 +7,10 @@ import json
 import logging
 import math
 import re
+import functools
+import threading
 import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional, Set
 
@@ -295,6 +298,11 @@ class WaveDeckDaemon:
         if self.sdr:
             self.sdr.set_center_freq(self.driver.state["freq_hz"])
             self.sdr.start()
+        ui_dir = str(Path(__file__).resolve().parent.parent / "ui")
+        handler = functools.partial(SimpleHTTPRequestHandler, directory=ui_dir)
+        httpd = ThreadingHTTPServer((self.host, 8080), handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        log.info(f"WaveDeck Cockpit UI serving on http://{self.host}:8080")
         log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
         try:
             async with websockets.serve(self.handle_client, self.host, self.port):
