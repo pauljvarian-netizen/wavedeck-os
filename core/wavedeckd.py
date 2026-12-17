@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WaveDeck OS — Core Headless Radio Daemon (wavedeckd)"""
+"""WaveDeck OS — Core Headless Radio & SDR Daemon (wavedeckd)"""
 
 import argparse
 import asyncio
@@ -15,13 +15,14 @@ import serial
 import websockets
 import yaml
 
+from sdr_engine import SDREngine
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%H:%M:%S",
 )
 log = logging.getLogger("wavedeckd")
-
 
 class RigDriver:
     """Translates normalized WaveDeck intents using a YAML rig profile."""
@@ -205,20 +206,26 @@ class RigDriver:
         return False
 
 class WaveDeckDaemon:
-    """Manages WebSocket clients, broadcasts rig state, and enforces PTT watchdogs."""
+    """Manages WebSocket clients, broadcasts rig + SDR streams, and enforces watchdogs."""
 
-    def __init__(self, driver: RigDriver, host: str = "127.0.0.1", port: int = 8765):
+    def __init__(self, driver: RigDriver, sdr: Optional[SDREngine] = None, host: str = "127.0.0.1", port: int = 8765):
         self.driver = driver
+        self.sdr = sdr
         self.host = host
         self.port = port
         self.clients: Set[Any] = set()
         self.tx_owner: Optional[Any] = None
 
-    async def broadcast(self, event_type: str, data: Dict[str, Any]) -> None:
+    async def broadcast_json(self, event_type: str, data: Dict[str, Any]) -> None:
         if not self.clients:
             return
         msg = json.dumps({"event": event_type, "data": data})
         await asyncio.gather(*(client.send(msg) for client in list(self.clients)), return_exceptions=True)
+
+    async def broadcast_bytes(self, payload: bytes) -> None:
+        if not self.clients:
+            return
+        await asyncio.gather(*(client.send(payload) for client in list(self.clients)), return_exceptions=True)
 
     async def handle_client(self, ws: Any) -> None:
         self.clients.add(ws)
@@ -227,19 +234,25 @@ class WaveDeckDaemon:
         await ws.send(json.dumps({"event": "rig.state", "data": self.driver.state}))
         try:
             async for raw_msg in ws:
+                if isinstance(raw_msg, bytes):
+                    continue
                 try:
                     msg = json.loads(raw_msg)
                 except json.JSONDecodeError:
                     continue
                 cmd = msg.get("cmd", "").upper()
                 if cmd == "SET_FREQ" and "freq_hz" in msg:
-                    self.driver.set_freq(int(msg["freq_hz"]))
+                    new_f = int(msg["freq_hz"])
+                    if self.driver.set_freq(new_f) and self.sdr:
+                        self.sdr.set_center_freq(new_f)
                 elif cmd == "SET_MODE" and "mode" in msg:
                     self.driver.set_mode(str(msg["mode"]))
                 elif cmd == "PTT" and "tx" in msg:
                     want_tx = bool(msg["tx"])
+                    if self.sdr:
+                        self.sdr.tx_muted = want_tx
                     if want_tx:
-                        await self.broadcast("rig.tx_pre", {"if_output": self.driver.state["if_output"]})
+                        await self.broadcast_json("rig.tx_pre", {"if_output": self.driver.state["if_output"]})
                         self.tx_owner = ws
                     else:
                         self.tx_owner = None
@@ -254,29 +267,53 @@ class WaveDeckDaemon:
             if self.driver.state.get("tx") and (self.tx_owner == ws or len(self.clients) == 0):
                 log.warning("WATCHDOG TRIGGERED: Transmitting client disconnected — forcing PTT OFF!")
                 self.driver.set_ptt(False)
+                if self.sdr:
+                    self.sdr.tx_muted = False
                 self.tx_owner = None
-                await self.broadcast("rig.state", self.driver.state)
+                await self.broadcast_json("rig.state", self.driver.state)
 
     async def poll_loop(self) -> None:
         while True:
             state = self.driver.poll()
-            await self.broadcast("rig.state", state)
+            if self.sdr:
+                self.sdr.set_center_freq(state["freq_hz"])
+                self.sdr.tx_muted = bool(state.get("tx", False))
+            await self.broadcast_json("rig.state", state)
             await asyncio.sleep(0.15)
+
+    async def sdr_loop(self) -> None:
+        if not self.sdr:
+            return
+        while True:
+            if self.clients:
+                frame = await asyncio.to_thread(self.sdr.read_frame_bytes)
+                await self.broadcast_bytes(frame)
+            await asyncio.sleep(1.0 / 60.0)
 
     async def run(self) -> None:
         self.driver.connect()
+        if self.sdr:
+            self.sdr.set_center_freq(self.driver.state["freq_hz"])
+            self.sdr.start()
         log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
         try:
             async with websockets.serve(self.handle_client, self.host, self.port):
-                await self.poll_loop()
+                tasks = [asyncio.create_task(self.poll_loop())]
+                if self.sdr:
+                    tasks.append(asyncio.create_task(self.sdr_loop()))
+                await asyncio.gather(*tasks)
         finally:
+            if self.sdr:
+                self.sdr.stop()
             self.driver.close()
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="WaveDeck OS Core Radio Daemon")
+    parser = argparse.ArgumentParser(description="WaveDeck OS Core Radio & SDR Daemon")
     parser.add_argument("--rig", default="rigs/ftdx10.yaml", help="Path to YAML rig profile")
     parser.add_argument("--port", default=None, help="Override serial port (e.g. /dev/ttyUSB0)")
     parser.add_argument("--sim", action="store_true", help="Run in hardware-free simulation mode")
+    parser.add_argument("--no-sdr", action="store_true", help="Disable SDR spectrum engine")
+    parser.add_argument("--sdr-driver", default="sdrplay", help="SoapySDR driver name (default: sdrplay)")
     parser.add_argument("--trace", default=None, help="Log raw CAT traffic to a diagnostic file")
     parser.add_argument("--host", default="127.0.0.1", help="WebSocket bind host")
     parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket bind port")
@@ -284,7 +321,8 @@ def main() -> None:
 
     trace_path = Path(args.trace) if args.trace else None
     driver = RigDriver(Path(args.rig), port_override=args.port, sim=args.sim, trace_file=trace_path)
-    daemon = WaveDeckDaemon(driver, host=args.host, port=args.ws_port)
+    sdr = None if args.no_sdr else SDREngine(driver_name=args.sdr_driver, sim=args.sim)
+    daemon = WaveDeckDaemon(driver, sdr=sdr, host=args.host, port=args.ws_port)
     try:
         asyncio.run(daemon.run())
     except KeyboardInterrupt:
