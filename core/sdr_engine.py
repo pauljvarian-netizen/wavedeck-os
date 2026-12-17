@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""WaveDeck OS — SDR Spectrum Engine (SoapySDR / RSP1B + Realistic Simulator)"""
+"""WaveDeck OS — Continuous Threaded SDR Spectrum Engine (SoapySDR / RSP1B)"""
 
 import logging
 import math
 import struct
+import threading
 import time
 from typing import Optional
 
@@ -19,7 +20,7 @@ except ImportError:
 log = logging.getLogger("sdr_engine")
 
 class SDREngine:
-    """Captures IQ samples from an SDR (e.g., RSP1B) or simulates RF spectrum frames."""
+    """Continuously drains IQ samples in a background thread and computes averaged FFT frames."""
 
     def __init__(self, driver_name: str = "sdrplay", sample_rate: int = 2_000_000, fft_size: int = 1024, sim: bool = False):
         self.driver_name = driver_name
@@ -27,19 +28,22 @@ class SDREngine:
         self.fft_size = fft_size
         self.sim = sim or not HAS_SOAPY
         self.center_freq_hz: int = 14_074_000
-        self.gain_db: float = 35.0
+        self.gain_db: float = 38.0
         self.tx_muted: bool = False
+
         self.sdr = None
         self.rx_stream = None
-        self.window = np.hanning(self.fft_size).astype(np.float32)
-        self.iq_buf = np.zeros(self.fft_size, dtype=np.complex64)
+        self._running = False
+        self._thread: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
 
-        if not sim and not HAS_SOAPY:
-            log.warning("SoapySDR not found in this environment — falling back to simulated spectrum.")
+        self.window = np.hanning(self.fft_size).astype(np.float32)
+        self.latest_bins = np.full(self.fft_size, -115.0, dtype=np.float32)
+        self.frame_seq = 0
 
     def start(self) -> None:
         if self.sim:
-            log.info(f"SDR Engine started in SIMULATION mode ({self.sample_rate/1e6:.1f} MSPS, {self.fft_size}-bin FFT)")
+            log.info(f"SDR Engine started in SIMULATION mode ({self.sample_rate/1e6:.1f} MSPS)")
             return
         try:
             self.sdr = SoapySDR.Device({"driver": self.driver_name})
@@ -48,12 +52,39 @@ class SDREngine:
             self.sdr.setGain(SOAPY_SDR_RX, 0, float(self.gain_db))
             self.rx_stream = self.sdr.setupStream(SOAPY_SDR_RX, SOAPY_SDR_CF32)
             self.sdr.activateStream(self.rx_stream)
-            log.info(f"Connected to SDR ({self.driver_name}) @ {self.sample_rate/1e6:.2f} MSPS")
+            self._running = True
+            self._thread = threading.Thread(target=self._rx_worker, daemon=True)
+            self._thread.start()
+            log.info(f"Connected to SDR ({self.driver_name}) @ {self.sample_rate/1e6:.2f} MSPS (threaded)")
         except Exception as e:
             log.error(f"Failed to open SDR ({self.driver_name}): {e} — switching to SIM spectrum.")
             self.sim = True
 
+    def _rx_worker(self) -> None:
+        """Continuously reads IQ blocks and maintains an exponentially smoothed PSD."""
+        read_len = self.fft_size * 4
+        buf = np.zeros(read_len, dtype=np.complex64)
+        ema_psd: Optional[np.ndarray] = None
+        alpha = 0.35  # Smooths noise floor while keeping fast transients crisp
+
+        while self._running and self.sdr and self.rx_stream is not None:
+            sr = self.sdr.readStream(self.rx_stream, [buf], read_len, timeoutUs=100000)
+            if sr.ret >= self.fft_size:
+                # Average 4 non-overlapping FFT frames from this USB transfer
+                n_frames = sr.ret // self.fft_size
+                frames = buf[: n_frames * self.fft_size].reshape((n_frames, self.fft_size))
+                fft_vals = np.fft.fftshift(np.fft.fft(frames * self.window, axis=1), axes=1)
+                psd = np.mean(np.abs(fft_vals) / self.fft_size, axis=0)
+                ema_psd = psd if ema_psd is None else (alpha * psd + (1.0 - alpha) * ema_psd)
+                db_bins = (20.0 * np.log10(np.maximum(ema_psd, 1e-7))).astype(np.float32)
+                with self._lock:
+                    self.latest_bins = db_bins
+                    self.frame_seq += 1
+
     def stop(self) -> None:
+        self._running = False
+        if self._thread:
+            self._thread.join(timeout=0.5)
         if self.sdr and self.rx_stream is not None:
             try:
                 self.sdr.deactivateStream(self.rx_stream)
@@ -75,13 +106,12 @@ class SDREngine:
 
     def _generate_sim_bins(self) -> np.ndarray:
         t = time.time()
-        bins = np.random.normal(-112.0, 2.4, self.fft_size).astype(np.float32)
+        bins = np.random.normal(-112.0, 2.0, self.fft_size).astype(np.float32)
         freqs = np.linspace(
             self.center_freq_hz - self.sample_rate / 2,
             self.center_freq_hz + self.sample_rate / 2,
             self.fft_size,
         )
-        # Simulated signals on 20m (FT8 cluster around 14.074 MHz + CW/SSB beacons)
         signals = [
             (14_074_500, 1800, 32.0 * (0.6 + 0.4 * math.sin(t * 2.1))),
             (14_075_400, 1200, 26.0 * (0.5 + 0.5 * math.cos(t * 1.7))),
@@ -94,20 +124,13 @@ class SDREngine:
         return bins
 
     def read_frame_bytes(self) -> bytes:
-        """Returns packed binary frame: <dI + float32[fft_size] dBFS values."""
         if self.tx_muted:
             bins = np.full(self.fft_size, -135.0, dtype=np.float32)
         elif self.sim or not self.sdr:
             bins = self._generate_sim_bins()
         else:
-            sr = self.sdr.readStream(self.rx_stream, [self.iq_buf], self.fft_size, timeoutUs=50000)
-            if sr.ret > 0:
-                windowed = self.iq_buf * self.window
-                fft_vals = np.fft.fftshift(np.fft.fft(windowed))
-                mag = np.abs(fft_vals) / self.fft_size
-                bins = (20.0 * np.log10(np.maximum(mag, 1e-7))).astype(np.float32)
-            else:
-                bins = np.full(self.fft_size, -120.0, dtype=np.float32)
+            with self._lock:
+                bins = self.latest_bins.copy()
 
         header = struct.pack("<dI", float(self.center_freq_hz), int(self.sample_rate))
         return header + bins.tobytes()
