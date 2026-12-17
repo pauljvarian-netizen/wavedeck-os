@@ -124,7 +124,7 @@
       if (mode === "LSB" || mode === "DATA-L" || mode === "RTTY-L") return [-2700, -300];
       if (mode === "CW-U" || mode === "CW-L") return [-250, 250];
       if (mode === "AM" || mode === "FM") return [-4500, 4500];
-      return; // USB, DATA-U, RTTY-U
+      return;
     }
 
     function colorMap(norm) {
@@ -152,13 +152,12 @@
     function renderFFT(centerHz, sampleRate, bins) {
       sdrCenter = centerHz;
       sdrRate = sampleRate;
-      const { startHz, endHz, viewSpan } = viewWindow();
+      const { startHz, viewSpan } = viewWindow();
       document.getElementById("span-val").textContent = viewSpan >= 1e6 ? `${(viewSpan / 1e6).toFixed(2)} MHz` : `${Math.round(viewSpan / 1e3)} kHz`;
 
       sCtx.fillStyle = "#05080c";
       sCtx.fillRect(0, 0, 1024, 155);
 
-      // Draw active VFO line & shaded mode passband filter overlay
       const vfoX = ((currentFreq - startHz) / viewSpan) * 1024;
       const [pbLow, pbHigh] = getPassbandOffsets(currentMode);
       const x1 = ((currentFreq + pbLow - startHz) / viewSpan) * 1024;
@@ -169,7 +168,6 @@
       sCtx.lineWidth = 1.2;
       sCtx.beginPath(); sCtx.moveTo(vfoX, 0); sCtx.lineTo(vfoX, 155); sCtx.stroke();
 
-      // Render zoomed spectrum + waterfall row
       sCtx.strokeStyle = "#58a6ff";
       sCtx.lineWidth = 1.4;
       sCtx.beginPath();
