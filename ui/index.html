@@ -77,6 +77,19 @@
         <button onclick="stepFreq(1000)">+1 kHz</button>
       </div>
     </div>
+    <div class="row" id="band-buttons" style="margin-top:6px; gap:4px; flex-wrap:wrap;">
+      <span style="font-size:11px; color:#8b949e; margin-right:4px;">Band:</span>
+      <button data-min="3500000" data-max="4000000" onclick="setBand(3573000)">80m</button>
+      <button data-min="5330000" data-max="5405000" onclick="setBand(5357000)">60m</button>
+      <button data-min="7000000" data-max="7300000" onclick="setBand(7074000)">40m</button>
+      <button data-min="10100000" data-max="10150000" onclick="setBand(10136000)">30m</button>
+      <button data-min="14000000" data-max="14350000" onclick="setBand(14074000)">20m</button>
+      <button data-min="18068000" data-max="18168000" onclick="setBand(18100000)">17m</button>
+      <button data-min="21000000" data-max="21450000" onclick="setBand(21074000)">15m</button>
+      <button data-min="24890000" data-max="24990000" onclick="setBand(24915000)">12m</button>
+      <button data-min="28000000" data-max="29700000" onclick="setBand(28074000)">10m</button>
+      <button data-min="50000000" data-max="54000000" onclick="setBand(50313000)">6m</button>
+    </div>
     <div class="ctrl-grid">
       <div class="ctrl-item">
         <label><span>RF Power</span><span id="pwr-val">35 W</span></label>
@@ -179,6 +192,9 @@
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
+    function setBand(hz) {
+      sendCmd({cmd: "SET_FREQ", freq_hz: hz});
+    }
     function sendCmd(obj) {
       if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(obj));
@@ -453,6 +469,10 @@
 
       document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
       document.getElementById("vfo-display").textContent = formatFreq(d.freq_hz);
+      document.querySelectorAll("#band-buttons button").forEach(b => {
+        const mn = Number(b.dataset.min), mx = Number(b.dataset.max);
+        b.classList.toggle("active", d.freq_hz >= mn && d.freq_hz <= mx);
+      });
       document.getElementById("vfob-display").textContent = formatFreq(d.freq_b_hz || 14195000);
 
       const usb = document.getElementById("usb-badge");
