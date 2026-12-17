@@ -13,7 +13,7 @@ WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired w
 ## Quick Start
 
 ```bash
-git clone https://github.compauljvarian-netizen/wavedeck-os.git
+git clone https://github.com/pauljvarian-netizen/wavedeck-os.git
 cd wavedeck-os
 
 # Create virtual environment (with system site packages for SoapySDR)
