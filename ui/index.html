@@ -27,6 +27,10 @@
     canvas { display: block; width: 100%; background: #05080c; border: 1px solid #30363d; cursor: crosshair; }
     #spec-canvas { height: 155px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 10px; }
     #wf-canvas { height: 245px; border-radius: 0 0 8px 8px; }
+    #aud-spec { height: 95px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 8px; }
+    #aud-wf { height: 140px; border-radius: 0 0 8px 8px; }
+    .tx-tag { color: #f85149; font-family: ui-monospace, monospace; font-weight: 700; }
+    .rx-tag { color: #3fb950; font-family: ui-monospace, monospace; font-weight: 700; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
 </head>
@@ -132,6 +136,20 @@
     <canvas id="wf-canvas" width="1024" height="245"></canvas>
   </div>
 
+  <div class="card">
+    <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
+      <span><strong>Digital Passband Audio Waterfall (0–3500 Hz)</strong> • Left-Click: <span class="tx-tag">TX Offset</span> • Right-Click: <span class="rx-tag">RX Offset</span></span>
+      <span>
+        <span class="tx-tag" id="tx-off-lbl">TX: 1500 Hz</span> &nbsp;|&nbsp;
+        <span class="rx-tag" id="rx-off-lbl">RX: 1500 Hz</span> &nbsp;|&nbsp;
+        <span id="aud-db-lbl">USB Audio: -60.0 dBFS</span>
+      </span>
+    </div>
+    <div class="meter-wrap" style="height:7px; margin:2px 0 8px;"><div id="aud-bar" class="meter-bar"></div></div>
+    <canvas id="aud-spec" width="600" height="95"></canvas>
+    <canvas id="aud-wf" width="600" height="140"></canvas>
+  </div>
+
   <div id="if-warning" class="card warn">
     <strong>SDR Front-End Notice:</strong> Active rig reports <code>if_output: false</code>. Ensure an RF T/R switch or isolated RX panadapter tap is inline before transmitting.
   </div>
@@ -146,6 +164,58 @@
     const sCtx = specCanvas.getContext("2d");
     const wCtx = wfCanvas.getContext("2d");
     const wfRow = wCtx.createImageData(1024, 1);
+    let txAudioHz = 1500, rxAudioHz = 1500, audMaxHz = 3515.625;
+    const audSpec = document.getElementById("aud-spec");
+    const audWf = document.getElementById("aud-wf");
+    const asCtx = audSpec.getContext("2d");
+    const awCtx = audWf.getContext("2d");
+    const awRow = awCtx.createImageData(600, 1);
+
+    function renderAudioFFT(maxHz, bins) {
+      audMaxHz = maxHz;
+      asCtx.fillStyle = "#05080c";
+      asCtx.fillRect(0, 0, 600, 95);
+
+      // 500 Hz grid lines
+      asCtx.font = "10px ui-monospace, monospace";
+      asCtx.textAlign = "center";
+      for (let hz = 500; hz < maxHz; hz += 500) {
+        const gx = (hz / maxHz) * 600;
+        asCtx.strokeStyle = "#30363d88";
+        asCtx.beginPath(); asCtx.moveTo(gx, 0); asCtx.lineTo(gx, 95); asCtx.stroke();
+        asCtx.fillStyle = "#8b949e";
+        asCtx.fillText(String(hz), gx, 11);
+      }
+
+      // Audio spectrum curve + waterfall row
+      asCtx.strokeStyle = "#3fb950";
+      asCtx.lineWidth = 1.3;
+      asCtx.beginPath();
+      for (let x = 0; x < 600; x++) {
+        const idx = (x / 599) * (bins.length - 1);
+        const i0 = Math.floor(idx), frac = idx - i0;
+        const db = i0 < bins.length - 1 ? bins[i0] * (1 - frac) + bins[i0 + 1] * frac : bins[i0];
+        const norm = (db + 88) / 65;
+        const y = 93 - Math.max(0, Math.min(1, norm)) * 88;
+        if (x === 0) asCtx.moveTo(x, y); else asCtx.lineTo(x, y);
+
+        const [r, g, b] = colorMap(norm);
+        const p = x * 4;
+        awRow.data[p] = r; awRow.data[p + 1] = g; awRow.data[p + 2] = b; awRow.data[p + 3] = 255;
+      }
+      asCtx.stroke();
+
+      // Draw RX (Green) and TX (Red) audio offset lines
+      const rxX = (rxAudioHz / maxHz) * 600;
+      const txX = (txAudioHz / maxHz) * 600;
+      asCtx.strokeStyle = "#3fb950cc";
+      asCtx.beginPath(); asCtx.moveTo(rxX, 0); asCtx.lineTo(rxX, 95); asCtx.stroke();
+      asCtx.strokeStyle = "#f85149cc";
+      asCtx.beginPath(); asCtx.moveTo(txX, 0); asCtx.lineTo(txX, 95); asCtx.stroke();
+
+      awCtx.drawImage(audWf, 0, 0, 600, 139, 0, 1, 600, 139);
+      awCtx.putImageData(awRow, 0, 0);
+    }
 
     const ws = new WebSocket("ws://127.0.0.1:8765");
     ws.binaryType = "arraybuffer";
@@ -260,7 +330,11 @@
     ws.onmessage = (ev) => {
       if (ev.data instanceof ArrayBuffer) {
         const view = new DataView(ev.data);
-        renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
+        if (view.getUint32(0, true) === 0x41554430) {
+          renderAudioFFT(view.getFloat32(4, true), new Float32Array(ev.data, 8));
+        } else {
+          renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
+        }
         return;
       }
       const msg = JSON.parse(ev.data);
@@ -278,6 +352,11 @@
       const usb = document.getElementById("usb-badge");
       usb.textContent = `USB AUDIO: ${d.usb_audio || "UNKNOWN"}`;
       usb.className = d.usb_audio === "READY" ? "badge good" : "badge warn-b";
+      if (typeof d.audio_rx_db === "number") {
+        document.getElementById("aud-db-lbl").textContent = `USB Audio: ${d.audio_rx_db.toFixed(1)} dBFS`;
+        const audPct = Math.max(0, Math.min(100, ((d.audio_rx_db + 60) / 60) * 100));
+        document.getElementById("aud-bar").style.width = `${audPct}%`;
+      }
 
       const tx = document.getElementById("tx-badge");
       tx.textContent = d.tx ? "TX ON" : "RX";
@@ -365,6 +444,19 @@
     }
     function setMode(mode) { ws.send(JSON.stringify({ cmd: "SET_MODE", mode })); }
     function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: Number(currentFreq) + Number(delta) })); }
+    [audSpec, audWf].forEach(c => {
+      c.addEventListener("click", e => {
+        const rect = c.getBoundingClientRect();
+        txAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
+        document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+      });
+      c.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        const rect = c.getBoundingClientRect();
+        rxAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
+        document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
+      });
+    });
   </script>
 </body>
 </html>
