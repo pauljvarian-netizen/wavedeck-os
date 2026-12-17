@@ -124,7 +124,7 @@
       if (mode === "LSB" || mode === "DATA-L" || mode === "RTTY-L") return [-2700, -300];
       if (mode === "CW-U" || mode === "CW-L") return [-250, 250];
       if (mode === "AM" || mode === "FM") return [-4500, 4500];
-      return;
+      return [-300, 2700];
     }
 
     function colorMap(norm) {
@@ -212,10 +212,10 @@
       if (ev.data instanceof ArrayBuffer) {
         const view = new DataView(ev.data);
         renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
-        return;
+        return [-300, 2700];
       }
       const msg = JSON.parse(ev.data);
-      if (msg.event !== "rig.state") return;
+      if (msg.event !== "rig.state") return [-300, 2700];
       const d = msg.data;
       currentFreq = d.freq_hz;
       currentMode = d.mode;
