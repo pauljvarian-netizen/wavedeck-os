@@ -1,0 +1,95 @@
+meta:
+  manufacturer: Kenwood
+  model: TS-890S
+  id: kenwood-ts890s
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  type: serial
+  default_port: /dev/ttyUSB0
+  baud_rate: 115200
+  data_bits: 8
+  parity: N
+  stop_bits: 1
+  terminator: ";"
+  timeout_ms: 250
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 60000000
+  min_power_watts: 5
+  max_power_watts: 100
+  dual_vfo: true
+  dual_receiver: false
+  if_output: true
+
+audio:
+  device_match: "USB Audio CODEC"
+  sample_rate: 48000
+  target_rx_db_min: -45
+  target_rx_db_max: -25
+
+modes:
+  LSB: "1"
+  USB: "2"
+  CW-U: "3"
+  FM: "4"
+  AM: "5"
+  RTTY-L: "6"
+  CW-L: "7"
+  RTTY-U: "9"
+  PSK: "A"
+  PSK-R: "B"
+  DATA-L: "C"
+  DATA-U: "D"
+  DATA-FM: "E"
+  DATA-AM: "F"
+
+commands:
+  read:
+    freq_vfo_a:
+      send: "FA;"
+      match: "^FA(\\d{11});$"
+    freq_vfo_b:
+      send: "FB;"
+      match: "^FB(\\d{11});$"
+    mode_main:
+      send: "OM0;"
+      match: "^OM0([1-9A-F]);$"
+    s_meter:
+      send: "SM;"
+      match: "^SM(\\d{4});$"
+    tx_status:
+      send: "IF;"
+      match: "^IF\\d{11}\\s{5}[+-]\\d{4}\\d{2}(\\d).*;$"
+    rf_power:
+      send: "PC;"
+      match: "^PC(\\d{3});$"
+    af_gain:
+      send: "AG;"
+      match: "^AG(\\d{3});$"
+    rf_gain:
+      send: "RG;"
+      match: "^RG(\\d{3});$"
+    nb_status:
+      send: "NB1;"
+      match: "^NB1([01]);$"
+    nr_status:
+      send: "NR;"
+      match: "^NR([012]);$"
+
+  write:
+    set_freq_vfo_a: "FA{freq_hz:011d};"
+    set_mode_main: "OM0{mode_code};"
+    set_rf_power: "PC{watts:03d};"
+    set_af_gain: "AG{val:03d};"
+    set_rf_gain: "RG{val:03d};"
+    set_nb: "NB1{val};"
+    set_nr: "NR{val};"
+    vfo_swap: "EC;"
+    vfo_a_to_b: "VV;"
+    atu_tune: "AC111;"
+    ptt_on: "TX0;"
+    ptt_off: "RX;"
