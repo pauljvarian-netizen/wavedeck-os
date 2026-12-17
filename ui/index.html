@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WaveDeck OS — Cockpit</title>
+  <style>
+    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 24px; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; max-width: 680px; margin: 0 auto 16px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #21262d; }
+    .badge.ok { background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; }
+    .badge.tx { background: #da3633; color: #fff; }
+    .vfo { font-family: ui-monospace, monospace; font-size: 46px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; margin: 16px 0; }
+    .meter-wrap { background: #0d1117; border-radius: 6px; height: 14px; overflow: hidden; border: 1px solid #30363d; margin: 8px 0 16px; }
+    .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.12s; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+    button:hover { border-color: #58a6ff; }
+    button.active { background: #1f6feb; border-color: #58a6ff; }
+    .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="row">
+      <div><strong id="rig-model">Connecting to WaveDeck OS...</strong></div>
+      <div>
+        <span id="conn-badge" class="badge">OFFLINE</span>
+        <span id="tx-badge" class="badge">RX</span>
+      </div>
+    </div>
+    <div id="vfo-display" class="vfo">14.074.000</div>
+    <div class="row" style="font-size:13px; color:#8b949e;">
+      <span>S-Meter</span>
+      <span id="s-dbm">-127.0 dBm</span>
+    </div>
+    <div class="meter-wrap"><div id="s-bar" class="meter-bar"></div></div>
+    <div class="row" id="mode-buttons">
+      <button onclick="setMode('LSB')">LSB</button>
+      <button onclick="setMode('USB')">USB</button>
+      <button onclick="setMode('DATA-U')">DATA-U</button>
+      <button onclick="setMode('CW-U')">CW-U</button>
+      <button onclick="setMode('AM')">AM</button>
+      <button onclick="setMode('FM')">FM</button>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <button onclick="stepFreq(-1000)">-1 kHz</button>
+      <button onclick="stepFreq(-100)">-100 Hz</button>
+      <button onclick="stepFreq(100)">+100 Hz</button>
+      <button onclick="stepFreq(1000)">+1 kHz</button>
+    </div>
+  </div>
+  <div id="if-warning" class="card warn">
+    <strong>SDR Front-End Notice:</strong> Active rig reports <code>if_output: false</code>. Ensure an RF T/R switch or isolated RX panadapter tap is inline before transmitting.
+  </div>
+  <script>
+    let currentFreq = 14074000;
+    const ws = new WebSocket("ws://127.0.0.1:8765");
+
+    function formatFreq(hz) {
+      const s = String(hz).padStart(9, "0");
+      return `${Number(s.slice(0, 3))}.${s.slice(3, 6)}.${s.slice(6, 9)}`;
+    }
+
+    ws.onopen = () => {
+      const b = document.getElementById("conn-badge");
+      b.textContent = "LIVE";
+      b.classList.add("ok");
+    };
+
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.event !== "rig.state") return;
+      const d = msg.data;
+      currentFreq = d.freq_hz;
+      document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
+      document.getElementById("vfo-display").textContent = formatFreq(d.freq_hz);
+      document.getElementById("s-dbm").textContent = `${d.s_meter_dbm} dBm`;
+      document.getElementById("s-bar").style.width = `${Math.min(100, (d.s_meter_raw / 255) * 100)}%`;
+
+      const tx = document.getElementById("tx-badge");
+      tx.textContent = d.tx ? "TX ON" : "RX";
+      tx.className = d.tx ? "badge tx" : "badge";
+
+      document.getElementById("if-warning").style.display = d.if_output ? "none" : "block";
+      document.querySelectorAll("#mode-buttons button").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent === d.mode);
+      });
+    };
+
+    function setMode(mode) { ws.send(JSON.stringify({ cmd: "SET_MODE", mode })); }
+    function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: currentFreq + delta })); }
+  </script>
+</body>
+</html>
