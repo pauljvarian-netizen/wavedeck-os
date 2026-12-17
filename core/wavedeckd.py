@@ -7,6 +7,7 @@ import json
 import logging
 import math
 import re
+import subprocess
 import functools
 import threading
 import time
@@ -58,6 +59,10 @@ class RigDriver:
             "mode": "DATA-U",
             "s_meter_raw": 0,
             "s_meter_dbm": -127,
+            "alc_raw": 0,
+            "po_raw": 0,
+            "swr_raw": 0,
+            "usb_audio": "UNKNOWN",
             "tx": False,
             "timestamp": time.time(),
         }
@@ -85,6 +90,13 @@ class RigDriver:
             timeout=timeout,
         )
         self.ser.reset_input_buffer()
+        audio_hint = self.profile.get("audio", {}).get("device_match", "")
+        if audio_hint:
+            try:
+                out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
+                self.state["usb_audio"] = "READY" if audio_hint.lower() in out.lower() else "MISSING"
+            except Exception:
+                self.state["usb_audio"] = "UNKNOWN"
         self.state["connected"] = True
         log.info(f"Connected to {self.state['model']} on {self.port_name} @ {baud} baud")
 
