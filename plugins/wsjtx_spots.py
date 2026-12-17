@@ -102,14 +102,31 @@ async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
     finally:
         transport.close()
 
+async def run_sim(ws_url: str) -> None:
+    samples = [
+        ("K4ABC", 14074850, -6, "CQ K4ABC EM64"),
+        ("W1AW", 14075320, 4, "K4ABC W1AW FN31"),
+        ("VE3XYZ", 14076100, -12, "CQ DX VE3XYZ FN03"),
+    ]
+    async with websockets.connect(ws_url) as ws:
+        log.info("Connected in --sim mode, emitting test FT8 spots every 5s...")
+        idx = 0
+        while True:
+            call, f_hz, snr, txt = samples[idx % len(samples)]
+            idx += 1
+            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "spot.rf", "data": {"call": call, "freq_hz": f_hz, "snr": snr, "text": txt, "ts": time.time()}}))
+            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": "FT8", "text": f"[{snr:+d} dB] {txt}\n"}}))
+            await asyncio.sleep(5.0)
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="WaveDeck OS WSJT-X/JS8Call UDP Spot Plugin")
     ap.add_argument("--ws", default="ws://127.0.0.1:8765", help="WaveDeck WebSocket bus URL")
     ap.add_argument("--udp-host", default="0.0.0.0", help="WSJT-X UDP bind host")
     ap.add_argument("--udp-port", type=int, default=2237, help="WSJT-X UDP port (default: 2237)")
+    ap.add_argument("--sim", action="store_true", help="Emit simulated FT8 spots for testing")
     args = ap.parse_args()
     try:
-        asyncio.run(run_plugin(args.ws, args.udp_host, args.udp_port))
+        asyncio.run(run_sim(args.ws) if args.sim else run_plugin(args.ws, args.udp_host, args.udp_port))
     except KeyboardInterrupt:
         log.info("WSJT-X spot plugin stopped.")
 
