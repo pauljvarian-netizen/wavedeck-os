@@ -1,0 +1,66 @@
+meta:
+  manufacturer: Yaesu
+  model: FTdx10
+  id: yaesu-ftdx10
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: true
+
+transport:
+  type: serial
+  default_port: /dev/ttyUSB0
+  baud_rate: 38400
+  data_bits: 8
+  parity: N
+  stop_bits: 1
+  terminator: ";"
+  timeout_ms: 250
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 75000000
+  max_power_watts: 100
+  dual_vfo: true
+  dual_receiver: false
+  # Safety Flag: FTdx10 lacks an isolated rear IF-OUT port.
+  # Triggers SDR front-end protection warning and TX-mute events when paired with an SDR.
+  if_output: false
+
+modes:
+  LSB: "1"
+  USB: "2"
+  CW-U: "3"
+  FM: "4"
+  AM: "5"
+  RTTY-L: "6"
+  CW-L: "7"
+  DATA-L: "8"
+  RTTY-U: "9"
+  DATA-FM: "A"
+  FM-N: "B"
+  DATA-U: "C"
+  AM-N: "D"
+  PSK: "E"
+
+commands:
+  read:
+    freq_vfo_a:
+      send: "FA;"
+      match: "^FA(\\d{9});$"
+      parse_int: true
+    mode_main:
+      send: "MD0;"
+      match: "^MD0([1-9A-E]);$"
+    s_meter:
+      send: "SM0;"
+      match: "^SM0(\\d{3});$"
+      parse_int: true
+    tx_status:
+      send: "TX;"
+      match: "^TX([012]);$"
+
+  write:
+    set_freq_vfo_a: "FA{freq_hz:09d};"
+    set_mode_main: "MD0{mode_code};"
+    ptt_on: "TX1;"
+    ptt_off: "TX0;"
