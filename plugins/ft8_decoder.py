@@ -3,6 +3,7 @@
 
 import argparse
 import asyncio
+import datetime
 import json
 import logging
 import re
@@ -17,6 +18,19 @@ import websockets
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [ft8_decoder] %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("ft8_decoder")
 
+def find_rig_alsa_device(match_str: str = "USB AUDIO  CODEC") -> str:
+    try:
+        out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
+        target = " ".join(match_str.lower().split())
+        for line in out.splitlines():
+            if line.startswith("card ") and target in " ".join(line.lower().split()):
+                m = re.match(r"^card (\d+):.*device (\d+):", line)
+                if m:
+                    return f"plughw:{m.group(1)},{m.group(2)}"
+    except Exception:
+        pass
+    return "default"
+
 def extract_callsign(msg_text: str) -> str:
     tokens = msg_text.split()
     for tok in reversed(tokens):
@@ -26,19 +40,18 @@ def extract_callsign(msg_text: str) -> str:
     return tokens[0] if tokens else "DX"
 
 def parse_jt9_line(line: str) -> Optional[dict]:
-    # Standard jt9 output: "192515 -12  0.2 1450 ~  CQ K4ABC EM64"
+    # jt9 output: "203045 -12  0.2 1450 ~  CQ K4ABC EM64"
     m = re.match(r"^\d{6}\s+([+-]?\d+)\s+[+-]?\d+\.\d+\s+(\d+)\s+~\s+(.+)$", line.strip())
     if not m:
         return None
     snr, delta_hz, text = int(m.group(1)), int(m.group(2)), m.group(3).strip()
     return {"snr": snr, "delta_hz": delta_hz, "text": text, "call": extract_callsign(text)}
 
-async def capture_and_decode(tmp_dir: Path, jt9_bin: str, alsa_dev: str) -> list:
-    wav_path = tmp_dir / "ft8_slot.wav"
+async def capture_and_decode(tmp_dir: Path, jt9_bin: str, alsa_dev: str, slot_ts: str) -> list:
+    wav_path = tmp_dir / f"{slot_ts}.wav"
     if wav_path.exists():
         wav_path.unlink()
 
-    # Record 12.8s of 12 kHz 16-bit mono audio (exact FT8 transmission window)
     rec_cmd = ["arecord", "-D", alsa_dev, "-f", "S16_LE", "-r", "12000", "-c", "1", "-d", "13", "-q", str(wav_path)]
     proc = await asyncio.create_subprocess_exec(*rec_cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     await proc.wait()
@@ -49,6 +62,8 @@ async def capture_and_decode(tmp_dir: Path, jt9_bin: str, alsa_dev: str) -> list
     dec_cmd = [jt9_bin, "--ft8", "-d", "2", str(wav_path)]
     dec_proc = await asyncio.create_subprocess_exec(*dec_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, cwd=str(tmp_dir))
     stdout, _ = await dec_proc.communicate()
+    wav_path.unlink(missing_ok=True)
+
     results = []
     for line in stdout.decode("utf-8", errors="ignore").splitlines():
         parsed = parse_jt9_line(line)
@@ -57,12 +72,12 @@ async def capture_and_decode(tmp_dir: Path, jt9_bin: str, alsa_dev: str) -> list
     return results
 
 async def run_plugin(ws_url: str, jt9_bin: str) -> None:
-    alsa_dev = "default"
+    alsa_dev = find_rig_alsa_device("USB AUDIO  CODEC")
     dial_hz = 14_074_000
     tmp_dir = Path(tempfile.mkdtemp(prefix="wavedeck_ft8_"))
 
     async with websockets.connect(ws_url) as ws:
-        log.info(f"Connected to {ws_url} — native FT8 decoder ready (using {jt9_bin})")
+        log.info(f"Connected to {ws_url} — native FT8 decoder capturing {alsa_dev} via {jt9_bin}")
 
         async def listen_state():
             nonlocal dial_hz
@@ -75,16 +90,16 @@ async def run_plugin(ws_url: str, jt9_bin: str) -> None:
         listener = asyncio.create_task(listen_state())
         try:
             while True:
-                # Sleep until next 15-second UTC boundary (:00, :15, :30, :45)
                 now = time.time()
                 wait_sec = 15.0 - (now % 15.0)
-                if wait_sec < 0.3:
+                if wait_sec < 0.25:
                     wait_sec += 15.0
                 await asyncio.sleep(wait_sec)
 
-                spots = await capture_and_decode(tmp_dir, jt9_bin, alsa_dev)
+                slot_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%y%m%d_%H%M%S")
+                spots = await capture_and_decode(tmp_dir, jt9_bin, alsa_dev, slot_ts)
                 if spots:
-                    log.info(f"Decoded {len(spots)} FT8 signals on {dial_hz/1e6:.3f} MHz")
+                    log.info(f"[{slot_ts}Z] Decoded {len(spots)} FT8 signals on {dial_hz/1e6:.3f} MHz")
                 for sp in spots:
                     rf_hz = dial_hz + sp["delta_hz"]
                     await ws.send(json.dumps({
