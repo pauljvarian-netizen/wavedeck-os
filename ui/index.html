@@ -152,7 +152,10 @@
 
   <div class="card">
     <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
-      <span><strong>Plugin Decoder Console</strong> (Right-click audio waterfall above to lock CW pitch)</span>
+      <span><strong>Plugins:</strong>
+        <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
+        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='WSJT-X Spots: '+(spotsEnabled?'ON':'OFF')">WSJT-X Spots: ON</button>
+      </span>
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
     <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:48px; max-height:110px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
@@ -167,6 +170,7 @@
     let peakBins = new Float32Array(1024).fill(-150);
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
+    let cwEnabled = false, spotsEnabled = true;
 
     const specCanvas = document.getElementById("spec-canvas");
     const wfCanvas = document.getElementById("wf-canvas");
@@ -362,12 +366,14 @@
       }
       const msg = JSON.parse(ev.data);
       if (msg.event === "spot.rf") {
+        if (!spotsEnabled) return;
         const sp = { ...msg.data, ts: Date.now() / 1000 };
         rfSpots = rfSpots.filter(x => x.call !== sp.call);
         rfSpots.push(sp);
         return;
       }
       if (msg.event === "modem.decode") {
+        if (msg.data.protocol === "CW" && !cwEnabled) return;
         const box = document.getElementById("decode-box");
         box.textContent += (msg.data.text || "");
         box.scrollTop = box.scrollHeight;
