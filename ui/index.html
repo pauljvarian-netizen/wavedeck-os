@@ -157,11 +157,16 @@
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
         <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
-        <button id="js8-tog" class="active" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF')">JS8Call: ON</button>
+        <button id="js8-launch" onclick="sendCmd({cmd:'PUBLISH', event:'js8.launch', data:{}})" title="Launch external JS8Call companion app">Launch JS8Call</button>
+        <button id="js8-tog" class="active" style="display:none;" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF'); document.getElementById('js8-tx-row').style.display=(js8Connected && js8Enabled)?'flex':'none'">JS8Call: ON</button>
       </span>
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
     <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:48px; max-height:110px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
+    <div id="js8-tx-row" style="display:none; gap:8px; margin-top:8px;">
+      <input id="js8-tx-input" type="text" placeholder="Type JS8Call message (e.g. @HB HEARTBEAT EM64 or K4ABC SNR?)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 10px; font-family:ui-monospace, monospace; font-size:13px;" onkeydown="if(event.key==='Enter') sendJs8Tx()">
+      <button onclick="sendJs8Tx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send JS8 TX</button>
+    </div>
   </div>
 
   <div id="if-warning" class="card warn">
@@ -173,7 +178,14 @@
     let peakBins = new Float32Array(1024).fill(-150);
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
-    let cwEnabled = false, spotsEnabled = true, js8Enabled = true;
+    let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
+    function sendJs8Tx() {
+      const inp = document.getElementById("js8-tx-input");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      sendCmd({cmd: "PUBLISH", event: "js8.tx", data: {text: txt}});
+      inp.value = "";
+    }
 
     const specCanvas = document.getElementById("spec-canvas");
     const wfCanvas = document.getElementById("wf-canvas");
@@ -402,6 +414,13 @@
         return;
       }
       const msg = JSON.parse(ev.data);
+      if (msg.event === "js8.status") {
+        js8Connected = !!msg.data.connected;
+        document.getElementById("js8-launch").style.display = js8Connected ? "none" : "inline-block";
+        document.getElementById("js8-tog").style.display = js8Connected ? "inline-block" : "none";
+        document.getElementById("js8-tx-row").style.display = (js8Connected && js8Enabled) ? "flex" : "none";
+        return;
+      }
       if (msg.event === "spot.rf") {
         const isJs8 = ((msg.data.text || "").startsWith("JS8:"));
         if (isJs8 && !js8Enabled) return;

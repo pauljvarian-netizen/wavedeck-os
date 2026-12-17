@@ -1,16 +1,27 @@
 # WaveDeck OS
 **The open, cross-radio operating layer for modern spectrum listening and control.**
 
-WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired with a modern browser-based glass cockpit—built to unify transceivers, SDR panadapters, and digital signal tools without legacy middleware like Hamlib, Flrig, or virtual audio cable spaghetti.
+WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired with a modern browser-based glass cockpit—built to unify transceivers, SDR panadapters, and digital signal tools without legacy middleware like Flrig or virtual audio cable spaghetti.
 
 ![WaveDeck OS Cockpit & 60 FPS Waterfall](docs/images/cockpit-preview.png)
 
-## Key Features (v0.2.2)
-* **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR.
+## Key Features (v0.2.3)
+* **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) for external loggers and modems.
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
-* **60 FPS Panadapter & Waterfall:** Real-time spectrum analyzer and scrolling waterfall with span zoom (`50 kHz` to `2.00 MHz`), click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
+* **60 FPS Panadapter & Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio sub-waterfall with click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
 * **Built-In Hardware Safety & Watchdogs:** Automatic PTT unkey failsafe on WebSocket disconnect, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
 * **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
+
+## Digital Modes & Modularity
+WaveDeck OS keeps its core lightweight and self-contained by separating **embedded decoders** from **optional companion app bridges**:
+
+* **Built-In / Headless Decoders (No External GUI Required):**
+  * **CW (Morse):** Native Python audio DSP decoder (`plugins/cw_decoder.py`) aligned to your RX audio cursor.
+  * **FT8:** Standalone headless decoder (`plugins/ft8_decoder.py`) driven by `/usr/bin/jt9` on 15-second UTC boundaries, plotting staggered callsign tags across both waterfalls.
+  * **PSK31 / RTTY *(Planned)*:** Native embedded DSP decoders in `/plugins`.
+* **Optional Companion Bridges (`/plugins`):**
+  * **JS8Call (`plugins/js8_spots.py`):** JS8Call is not embedded in WaveDeck OS because it does not ship a standalone CLI modem binary. Instead, when JS8Call is running alongside WaveDeck OS (`127.0.0.1:4532` CAT + TCP `2442` API), WaveDeck automatically mirrors JS8 spots onto your waterfalls, displays incoming messages, and provides an in-cockpit JS8 launch & TX message bar.
+  * **WSJT-X (`plugins/wsjtx_spots.py`):** Optional UDP spot bridge if you run external WSJT-X for FT8/FT4 transmitting.
 
 ## Quick Start
 
