@@ -39,7 +39,6 @@ class SDREngine:
 
         self.window = np.hanning(self.fft_size).astype(np.float32)
         self.latest_bins = np.full(self.fft_size, -115.0, dtype=np.float32)
-        self.frame_seq = 0
 
     def start(self) -> None:
         if self.sim:
@@ -49,28 +48,30 @@ class SDREngine:
             self.sdr = SoapySDR.Device({"driver": self.driver_name})
             self.sdr.setSampleRate(SOAPY_SDR_RX, 0, float(self.sample_rate))
             self.sdr.setFrequency(SOAPY_SDR_RX, 0, float(self.center_freq_hz))
+            self.sdr.setGainMode(SOAPY_SDR_RX, 0, False)
             self.sdr.setGain(SOAPY_SDR_RX, 0, float(self.gain_db))
             self.rx_stream = self.sdr.setupStream(SOAPY_SDR_RX, SOAPY_SDR_CF32)
-            self.sdr.activateStream(self.rx_stream)
+            status = self.sdr.activateStream(self.rx_stream)
+            if status != 0:
+                raise RuntimeError(f"activateStream returned error code {status}")
             self._running = True
             self._thread = threading.Thread(target=self._rx_worker, daemon=True)
             self._thread.start()
             log.info(f"Connected to SDR ({self.driver_name}) @ {self.sample_rate/1e6:.2f} MSPS (threaded)")
         except Exception as e:
-            log.error(f"Failed to open SDR ({self.driver_name}): {e} — switching to SIM spectrum.")
+            log.error(f"SDR start failed ({e}) — try 'sudo systemctl restart sdrplay'. Falling back to SIM.")
+            self.stop()
             self.sim = True
 
     def _rx_worker(self) -> None:
-        """Continuously reads IQ blocks and maintains an exponentially smoothed PSD."""
         read_len = self.fft_size * 4
         buf = np.zeros(read_len, dtype=np.complex64)
         ema_psd: Optional[np.ndarray] = None
-        alpha = 0.35  # Smooths noise floor while keeping fast transients crisp
+        alpha = 0.35
 
         while self._running and self.sdr and self.rx_stream is not None:
             sr = self.sdr.readStream(self.rx_stream, [buf], read_len, timeoutUs=100000)
             if sr.ret >= self.fft_size:
-                # Average 4 non-overlapping FFT frames from this USB transfer
                 n_frames = sr.ret // self.fft_size
                 frames = buf[: n_frames * self.fft_size].reshape((n_frames, self.fft_size))
                 fft_vals = np.fft.fftshift(np.fft.fft(frames * self.window, axis=1), axes=1)
@@ -79,7 +80,6 @@ class SDREngine:
                 db_bins = (20.0 * np.log10(np.maximum(ema_psd, 1e-7))).astype(np.float32)
                 with self._lock:
                     self.latest_bins = db_bins
-                    self.frame_seq += 1
 
     def stop(self) -> None:
         self._running = False
