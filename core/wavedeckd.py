@@ -349,6 +349,8 @@ class WaveDeckDaemon:
                     act = str(msg["action"])
                     params = {k: v for k, v in msg.items() if k not in ("cmd", "action")}
                     self.driver.exec_yaml_write(act, **params)
+                elif cmd == "PUBLISH" and "event" in msg:
+                    await self.broadcast_json(str(msg["event"]), msg.get("data", {}))
                 elif cmd == "PING":
                     await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
         except websockets.exceptions.ConnectionClosed:
