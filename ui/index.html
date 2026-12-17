@@ -176,3 +176,190 @@
   </script>
 </body>
 </html>
+  <script>
+    let currentFreq = 14074000, currentMode = "DATA-U", sdrCenter = 14074000, sdrRate = 2000000;
+    let zoomFactor = 4, floorDb = -122, rangeDb = 75, peakHold = false, trackCenter = true, fixedAnchor = null;
+    let peakBins = new Float32Array(1024).fill(-150);
+
+    const specCanvas = document.getElementById("spec-canvas");
+    const wfCanvas = document.getElementById("wf-canvas");
+    const sCtx = specCanvas.getContext("2d");
+    const wCtx = wfCanvas.getContext("2d");
+    const wfRow = wCtx.createImageData(1024, 1);
+
+    const ws = new WebSocket("ws://127.0.0.1:8765");
+    ws.binaryType = "arraybuffer";
+
+    function formatFreq(hz) {
+      const s = String(Math.round(hz)).padStart(9, "0");
+      return `${Number(s.slice(0, 3))}.${s.slice(3, 6)}.${s.slice(6, 9)}`;
+    }
+
+    function getPassbandOffsets(mode) {
+      if (mode === "LSB" || mode === "DATA-L" || mode === "RTTY-L") return [-2700, -300];
+      if (mode === "CW-U" || mode === "CW-L") return [-250, 250];
+      if (mode === "AM" || mode === "FM") return [-4500, 4500];
+      return; // USB, DATA-U, RTTY-U
+    }
+
+    function colorMap(norm) {
+      const v = Math.max(0, Math.min(1, norm));
+      if (v < 0.25) return [5, 12, Math.round(35 + v * 620)];
+      if (v < 0.55) return [0, Math.round((v - 0.25) * 760), 225];
+      if (v < 0.82) return [Math.round((v - 0.55) * 940), 235, Math.round(225 - (v - 0.55) * 820)];
+      return [255, Math.round(255 - (v - 0.82) * 900), Math.round((v - 0.82) * 900)];
+    }
+
+    function viewWindow() {
+      const viewCenter = trackCenter ? currentFreq : (fixedAnchor ?? currentFreq);
+      const viewSpan = sdrRate / zoomFactor;
+      return { viewCenter, viewSpan, startHz: viewCenter - viewSpan / 2, endHz: viewCenter + viewSpan / 2 };
+    }
+
+    function sampleBinAt(freqHz, bins) {
+      const idx = ((freqHz - (sdrCenter - sdrRate / 2)) / sdrRate) * (bins.length - 1);
+      const i0 = Math.floor(idx);
+      if (i0 < 0 || i0 >= bins.length - 1) return -140;
+      const frac = idx - i0;
+      return bins[i0] * (1 - frac) + bins[i0 + 1] * frac;
+    }
+
+    function renderFFT(centerHz, sampleRate, bins) {
+      sdrCenter = centerHz;
+      sdrRate = sampleRate;
+      const { startHz, endHz, viewSpan } = viewWindow();
+      document.getElementById("span-val").textContent = viewSpan >= 1e6 ? `${(viewSpan / 1e6).toFixed(2)} MHz` : `${Math.round(viewSpan / 1e3)} kHz`;
+
+      sCtx.fillStyle = "#05080c";
+      sCtx.fillRect(0, 0, 1024, 155);
+
+      // Draw active VFO line & shaded mode passband filter overlay
+      const vfoX = ((currentFreq - startHz) / viewSpan) * 1024;
+      const [pbLow, pbHigh] = getPassbandOffsets(currentMode);
+      const x1 = ((currentFreq + pbLow - startHz) / viewSpan) * 1024;
+      const x2 = ((currentFreq + pbHigh - startHz) / viewSpan) * 1024;
+      sCtx.fillStyle = "#1f6feb28";
+      sCtx.fillRect(Math.min(x1, x2), 0, Math.abs(x2 - x1), 155);
+      sCtx.strokeStyle = "#f85149aa";
+      sCtx.lineWidth = 1.2;
+      sCtx.beginPath(); sCtx.moveTo(vfoX, 0); sCtx.lineTo(vfoX, 155); sCtx.stroke();
+
+      // Render zoomed spectrum + waterfall row
+      sCtx.strokeStyle = "#58a6ff";
+      sCtx.lineWidth = 1.4;
+      sCtx.beginPath();
+
+      for (let x = 0; x < 1024; x++) {
+        const f = startHz + (x / 1023) * viewSpan;
+        const db = sampleBinAt(f, bins);
+        if (peakHold && db > peakBins[x]) peakBins[x] = db;
+        const norm = (db - floorDb) / rangeDb;
+        const y = 152 - Math.max(0, Math.min(1, norm)) * 146;
+        if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+
+        const [r, g, b] = colorMap(norm);
+        const p = x * 4;
+        wfRow.data[p] = r; wfRow.data[p + 1] = g; wfRow.data[p + 2] = b; wfRow.data[p + 3] = 255;
+      }
+      sCtx.stroke();
+
+      if (peakHold) {
+        sCtx.strokeStyle = "#e3b341aa";
+        sCtx.lineWidth = 1.0;
+        sCtx.beginPath();
+        for (let x = 0; x < 1024; x++) {
+          const norm = (peakBins[x] - floorDb) / rangeDb;
+          const y = 152 - Math.max(0, Math.min(1, norm)) * 146;
+          if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+        }
+        sCtx.stroke();
+      }
+
+      wCtx.drawImage(wfCanvas, 0, 0, 1024, 244, 0, 1, 1024, 244);
+      wCtx.putImageData(wfRow, 0, 0);
+    }
+
+    ws.onopen = () => {
+      const b = document.getElementById("conn-badge");
+      b.textContent = "LIVE";
+      b.classList.add("ok");
+    };
+
+    ws.onmessage = (ev) => {
+      if (ev.data instanceof ArrayBuffer) {
+        const view = new DataView(ev.data);
+        renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
+        return;
+      }
+      const msg = JSON.parse(ev.data);
+      if (msg.event !== "rig.state") return;
+      const d = msg.data;
+      currentFreq = d.freq_hz;
+      currentMode = d.mode;
+      if (fixedAnchor === null) fixedAnchor = currentFreq;
+      document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
+      document.getElementById("vfo-display").textContent = formatFreq(d.freq_hz);
+      document.getElementById("s-dbm").textContent = `${d.s_meter_dbm} dBm`;
+      document.getElementById("s-bar").style.width = `${Math.min(100, (d.s_meter_raw / 255) * 100)}%`;
+
+      const tx = document.getElementById("tx-badge");
+      tx.textContent = d.tx ? "TX ON" : "RX";
+      tx.className = d.tx ? "badge tx" : "badge";
+      document.getElementById("if-warning").style.display = d.if_output ? "none" : "block";
+      document.querySelectorAll("#mode-buttons button").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent === d.mode);
+      });
+    };
+
+    function freqFromMouse(e, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const { startHz, viewSpan } = viewWindow();
+      return Math.round(startHz + ((e.clientX - rect.left) / rect.width) * viewSpan);
+    }
+
+    [specCanvas, wfCanvas].forEach(c => {
+      c.addEventListener("mousemove", e => {
+        document.getElementById("cursor-freq").textContent = `${formatFreq(freqFromMouse(e, c))} Hz`;
+      });
+      c.addEventListener("click", e => {
+        ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: freqFromMouse(e, c) }));
+      });
+      c.addEventListener("wheel", e => {
+        e.preventDefault();
+        const step = e.shiftKey ? 1000 : 100;
+        ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: currentFreq + (e.deltaY < 0 ? step : -step) }));
+      }, { passive: false });
+    });
+
+    function setZoom(z) { zoomFactor = z; resetPeak(); }
+    function updateGain(val) {
+      document.getElementById("gain-val").textContent = `${val} dB`;
+      ws.send(JSON.stringify({ cmd: "SET_SDR", gain_db: Number(val) }));
+    }
+    function updateLevels() {
+      floorDb = Number(document.getElementById("floor-slider").value);
+      rangeDb = Number(document.getElementById("range-slider").value);
+      document.getElementById("floor-val").textContent = `${floorDb} dB`;
+      document.getElementById("range-val").textContent = `${rangeDb} dB`;
+    }
+    function togglePeak() {
+      peakHold = !peakHold;
+      if (!peakHold) resetPeak();
+      const btn = document.getElementById("peak-btn");
+      btn.textContent = `Peak Hold: ${peakHold ? "ON" : "OFF"}`;
+      btn.classList.toggle("active", peakHold);
+    }
+    function resetPeak() { peakBins.fill(-150); }
+    function toggleTrack() {
+      trackCenter = !trackCenter;
+      if (!trackCenter) fixedAnchor = currentFreq;
+      resetPeak();
+      const btn = document.getElementById("track-btn");
+      btn.textContent = `Track: ${trackCenter ? "CENTER" : "FIXED"}`;
+      btn.classList.toggle("active", trackCenter);
+    }
+    function setMode(mode) { ws.send(JSON.stringify({ cmd: "SET_MODE", mode })); }
+    function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: currentFreq + delta })); }
+  </script>
+</body>
+</html>
