@@ -6,6 +6,7 @@ cd "$ROOT_DIR"
 pkill -f "core/wavedeckd.py" 2>/dev/null || true
 pkill -f "plugins/cw_decoder.py" 2>/dev/null || true
 pkill -f "plugins/ft8_decoder.py" 2>/dev/null || true
+pkill -f "plugins/js8_spots.py" 2>/dev/null || true
 sleep 0.3
 
 RIG_PROFILE="${1:-rigs/ftdx10.yaml}"
@@ -41,6 +42,9 @@ python3 plugins/cw_decoder.py &
 PIDS+=($!)
 
 python3 plugins/ft8_decoder.py $EXTRA_ARGS &
+PIDS+=($!)
+
+python3 plugins/js8_spots.py &
 PIDS+=($!)
 
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then

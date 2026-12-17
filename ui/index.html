@@ -157,6 +157,7 @@
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
         <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
+        <button id="js8-tog" class="active" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF')">JS8Call: ON</button>
       </span>
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
@@ -172,7 +173,7 @@
     let peakBins = new Float32Array(1024).fill(-150);
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
-    let cwEnabled = false, spotsEnabled = true;
+    let cwEnabled = false, spotsEnabled = true, js8Enabled = true;
 
     const specCanvas = document.getElementById("spec-canvas");
     const wfCanvas = document.getElementById("wf-canvas");
@@ -402,7 +403,9 @@
       }
       const msg = JSON.parse(ev.data);
       if (msg.event === "spot.rf") {
-        if (!spotsEnabled) return;
+        const isJs8 = ((msg.data.text || "").startsWith("JS8:"));
+        if (isJs8 && !js8Enabled) return;
+        if (!isJs8 && !spotsEnabled) return;
         const sp = { ...msg.data, ts: Date.now() / 1000 };
         rfSpots = rfSpots.filter(x => x.call !== sp.call);
         rfSpots.push(sp);
@@ -410,6 +413,8 @@
       }
       if (msg.event === "modem.decode") {
         if (msg.data.protocol === "CW" && !cwEnabled) return;
+        if (msg.data.protocol === "FT8" && !spotsEnabled) return;
+        if (msg.data.protocol === "JS8" && !js8Enabled) return;
         const box = document.getElementById("decode-box");
         box.textContent += (msg.data.text || "");
         box.scrollTop = box.scrollHeight;

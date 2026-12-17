@@ -5,7 +5,7 @@ WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired w
 
 ![WaveDeck OS Cockpit & 60 FPS Waterfall](docs/images/cockpit-preview.png)
 
-## Key Features (v0.2.1)
+## Key Features (v0.2.2)
 * **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR.
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
 * **60 FPS Panadapter & Waterfall:** Real-time spectrum analyzer and scrolling waterfall with span zoom (`50 kHz` to `2.00 MHz`), click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
