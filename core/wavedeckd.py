@@ -19,6 +19,7 @@ import serial
 import websockets
 import yaml
 
+from audio_engine import AudioEngine
 from rigctl_bridge import RigctlBridge
 from sdr_engine import SDREngine
 
@@ -72,6 +73,7 @@ class RigDriver:
             "po_raw": 0,
             "swr_raw": 0,
             "usb_audio": "UNKNOWN",
+            "audio_rx_db": -60.0,
             "alc_raw": 0,
             "po_raw": 0,
             "swr_raw": 0,
@@ -292,9 +294,10 @@ class RigDriver:
 class WaveDeckDaemon:
     """Manages WebSocket clients, broadcasts rig + SDR streams, and enforces watchdogs."""
 
-    def __init__(self, driver: RigDriver, sdr: Optional[SDREngine] = None, host: str = "127.0.0.1", port: int = 8765):
+    def __init__(self, driver: RigDriver, sdr: Optional[SDREngine] = None, audio: Optional[AudioEngine] = None, host: str = "127.0.0.1", port: int = 8765):
         self.driver = driver
         self.sdr = sdr
+        self.audio = audio
         self.host = host
         self.port = port
         self.clients: Set[Any] = set()
@@ -364,11 +367,22 @@ class WaveDeckDaemon:
     async def poll_loop(self) -> None:
         while True:
             state = self.driver.poll()
+            if self.audio:
+                state["audio_rx_db"] = self.audio.rx_db
             if self.sdr:
                 self.sdr.set_center_freq(state["freq_hz"])
                 self.sdr.tx_muted = bool(state.get("tx", False))
             await self.broadcast_json("rig.state", state)
             await asyncio.sleep(0.15)
+
+    async def audio_loop(self) -> None:
+        if not self.audio:
+            return
+        while True:
+            if self.clients:
+                frame = await asyncio.to_thread(self.audio.read_frame_bytes)
+                await self.broadcast_bytes(frame)
+            await asyncio.sleep(1.0 / 25.0)
 
     async def sdr_loop(self) -> None:
         if not self.sdr:
@@ -384,6 +398,8 @@ class WaveDeckDaemon:
         if self.sdr:
             self.sdr.set_center_freq(self.driver.state["freq_hz"])
             self.sdr.start()
+        if self.audio:
+            self.audio.start()
         ui_dir = str(Path(__file__).resolve().parent.parent / "ui")
         handler = functools.partial(SimpleHTTPRequestHandler, directory=ui_dir)
         httpd = ThreadingHTTPServer((self.host, 8080), handler)
@@ -396,9 +412,13 @@ class WaveDeckDaemon:
                 tasks = [asyncio.create_task(self.poll_loop())]
                 if self.sdr:
                     tasks.append(asyncio.create_task(self.sdr_loop()))
+                if self.audio:
+                    tasks.append(asyncio.create_task(self.audio_loop()))
                 await asyncio.gather(*tasks)
         finally:
             await self.rigctl.stop()
+            if self.audio:
+                self.audio.stop()
             if self.sdr:
                 self.sdr.stop()
             self.driver.close()
@@ -418,7 +438,9 @@ def main() -> None:
     trace_path = Path(args.trace) if args.trace else None
     driver = RigDriver(Path(args.rig), port_override=args.port, sim=args.sim, trace_file=trace_path)
     sdr = None if args.no_sdr else SDREngine(driver_name=args.sdr_driver, sim=args.sim)
-    daemon = WaveDeckDaemon(driver, sdr=sdr, host=args.host, port=args.ws_port)
+    audio_cfg = driver.profile.get("audio", {})
+    audio = AudioEngine(device_match=audio_cfg.get("device_match", "USB AUDIO  CODEC"), sample_rate=int(audio_cfg.get("sample_rate", 48000)), sim=args.sim)
+    daemon = WaveDeckDaemon(driver, sdr=sdr, audio=audio, host=args.host, port=args.ws_port)
     try:
         asyncio.run(daemon.run())
     except KeyboardInterrupt:
