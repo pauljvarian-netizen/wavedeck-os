@@ -67,7 +67,7 @@ commands:
     ptt_on: TX1;
     ptt_off: TX0;
 audio:
-  device_match: USB Audio CODEC
+  device_match: USB AUDIO  CODEC
   sample_rate: 48000
   target_rx_db_min: -45
   target_rx_db_max: -25

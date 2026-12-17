@@ -94,7 +94,7 @@ class RigDriver:
         if audio_hint:
             try:
                 out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
-                self.state["usb_audio"] = "READY" if audio_hint.lower() in out.lower() else "MISSING"
+                self.state["usb_audio"] = "READY" if " ".join(audio_hint.lower().split()) in " ".join(out.lower().split()) else "MISSING"
             except Exception:
                 self.state["usb_audio"] = "UNKNOWN"
         self.state["connected"] = True
