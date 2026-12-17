@@ -158,6 +158,20 @@
       sCtx.fillStyle = "#05080c";
       sCtx.fillRect(0, 0, 1024, 155);
 
+      const stepOptions =;
+      const gridStep = stepOptions.find(s => viewSpan / s <= 10) || 500000;
+      const firstTick = Math.ceil(startHz / gridStep) * gridStep;
+      sCtx.font = "11px ui-monospace, monospace";
+      sCtx.textAlign = "center";
+      for (let f = firstTick; f < startHz + viewSpan; f += gridStep) {
+        const gx = ((f - startHz) / viewSpan) * 1024;
+        sCtx.strokeStyle = "#30363d88";
+        sCtx.lineWidth = 1;
+        sCtx.beginPath(); sCtx.moveTo(gx, 0); sCtx.lineTo(gx, 155); sCtx.stroke();
+        sCtx.fillStyle = "#8b949e";
+        sCtx.fillText((f / 1e6).toFixed(3), gx, 14);
+      }
+
       const vfoX = ((currentFreq - startHz) / viewSpan) * 1024;
       const [pbLow, pbHigh] = getPassbandOffsets(currentMode);
       const x1 = ((currentFreq + pbLow - startHz) / viewSpan) * 1024;
