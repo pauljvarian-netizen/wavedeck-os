@@ -4,45 +4,69 @@
   <meta charset="UTF-8" />
   <title>WaveDeck OS — Cockpit & Panadapter</title>
   <style>
-    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 16px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 15px; max-width: 980px; margin: 0 auto 12px; }
+    :root { --bg: #0d1117; --card: #161b22; --sub: #0d1117; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --btn: #21262d; --btn-active: #1f6feb; }
+    body.theme-amber { --bg: #120d06; --card: #1d150a; --sub: #120d06; --border: #4a3519; --text: #ffcf70; --muted: #b88b4a; --accent: #ffb020; --btn: #281d0e; --btn-active: #9e6508; }
+    body.theme-steampunk { --bg: #16110e; --card: #241b15; --sub: #17110d; --border: #6e4f32; --text: #f3dfc1; --muted: #b59472; --accent: #e09f5a; --btn: #2f231b; --btn-active: #8c5327; }
+    body.theme-field { --bg: #000000; --card: #0a0a0a; --sub: #000000; --border: #666666; --text: #ffffff; --muted: #cccccc; --accent: #ffe600; --btn: #1a1a1a; --btn-active: #0055cc; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 0; padding: 16px; transition: background 0.15s, color 0.15s; }
+    .cockpit-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 12px; max-width: 1560px; margin: 0 auto; align-items: start; }
+    .col-stack { display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; width: 100%; box-sizing: border-box; margin: 0; }
+    @media (max-width: 1100px) { .cockpit-grid { grid-template-columns: 1fr; } }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #21262d; }
-    .badge.ok { background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; }
+    .badge.ok { background: #1f6feb33; color: var(--accent); border: 1px solid #1f6feb; }
     .badge.good { background: #2ea04322; color: #3fb950; border: 1px solid #2ea043; }
     .badge.warn-b { background: #d2992222; color: #e3b341; border: 1px solid #d29922; }
     .badge.tx { background: #da3633; color: #fff; }
     .vfo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 40px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; }
-    .vfo-b { font-family: ui-monospace, monospace; font-size: 20px; color: #8b949e; }
+    .vfo { font-family: ui-monospace, monospace; font-size: 40px; font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+    .vfo-b { font-family: ui-monospace, monospace; font-size: 20px; color: var(--muted); }
     .meter-wrap { background: #0d1117; border-radius: 6px; height: 10px; overflow: hidden; border: 1px solid #30363d; margin: 5px 0 12px; }
     .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
-    button, select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
-    button:hover, select:hover { border-color: #58a6ff; }
-    button.active { background: #1f6feb; border-color: #58a6ff; }
-    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-top: 10px; background: #0d1117; padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; font-size: 12px; }
+    button, select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.active { background: #1f6feb; border-color: var(--accent); }
+    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-top: 10px; background: var(--sub); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; }
     .ctrl-item { display: flex; flex-direction: column; gap: 4px; }
-    .ctrl-item label { display: flex; justify-content: space-between; color: #8b949e; }
-    input[type=range] { width: 100%; accent-color: #58a6ff; cursor: pointer; }
+    .ctrl-item label { display: flex; justify-content: space-between; color: var(--muted); }
+    input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     canvas { display: block; width: 100%; background: #05080c; border: 1px solid #30363d; cursor: crosshair; }
-    #spec-canvas { height: 155px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 10px; }
-    #wf-canvas { height: 245px; border-radius: 0 0 8px 8px; }
-    #aud-spec { height: 95px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 8px; }
-    #aud-wf { height: 140px; border-radius: 0 0 8px 8px; }
+    #spec-canvas { height: 130px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 10px; }
+    #wf-canvas { height: 210px; border-radius: 0 0 8px 8px; }
+    #aud-spec { height: 80px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 8px; }
+    #aud-wf { height: 125px; border-radius: 0 0 8px 8px; }
     .tx-tag { color: #f85149; font-family: ui-monospace, monospace; font-weight: 700; }
     .rx-tag { color: #3fb950; font-family: ui-monospace, monospace; font-weight: 700; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
 </head>
 <body>
+<div class="cockpit-grid">
+  <div class="col-stack">
   <div class="card">
     <div class="row">
       <div><strong id="rig-model">Connecting to WaveDeck OS...</strong></div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <select id="theme-select" onchange="applyTheme(this.value)" title="Select Cockpit Theme">
+          <option value="default">Theme: Modern Slate</option>
+          <option value="amber">Theme: Amber CRT</option>
+          <option value="steampunk">Theme: Steampunk Brass</option>
+          <option value="field">Theme: Field Day</option>
+        </select>
+        <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
         <span id="tx-badge" class="badge">RX</span>
       </div>
+    </div>
+    <div id="layout-drawer" style="display:none; gap:12px; flex-wrap:wrap; margin-top:8px; padding:8px 10px; background:var(--sub); border:1px solid var(--border); border-radius:8px; font-size:12px; align-items:center;">
+      <strong>Panels:</strong>
+      <label><input type="checkbox" checked onchange="togglePanel('band-buttons', this.checked)"> Band Bar</label>
+      <label><input type="checkbox" checked onchange="togglePanel('card-rf', this.checked)"> RF Panadapter</label>
+      <label><input type="checkbox" checked onchange="togglePanel('card-audio', this.checked)"> Audio Waterfall</label>
+      <label><input type="checkbox" checked onchange="togglePanel('card-plugins', this.checked)"> Digital Decoders</label>
+      <a href="/custom.html" style="margin-left:auto; color:var(--accent); text-decoration:none; font-weight:600;">Open Blank Custom Faceplate →</a>
     </div>
     <div class="vfo-row">
       <div><span style="font-size:11px; color:#8b949e;">VFO A</span><div id="vfo-display" class="vfo">14.074.000</div></div>
@@ -111,6 +135,25 @@
   </div>
 
   <div class="card">
+    <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
+      <span><strong>Plugins:</strong>
+        <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
+        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
+        <button id="js8-launch" onclick="sendCmd({cmd:'PUBLISH', event:'js8.launch', data:{}})" title="Launch external JS8Call companion app">Launch JS8Call</button>
+        <button id="js8-tog" class="active" style="display:none;" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF'); document.getElementById('js8-tx-row').style.display=(js8Connected && js8Enabled)?'flex':'none'">JS8Call: ON</button>
+      </span>
+      <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
+    </div>
+    <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:140px; max-height:220px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
+    <div id="js8-tx-row" style="display:none; gap:8px; margin-top:8px;">
+      <input id="js8-tx-input" type="text" placeholder="Type JS8Call message (e.g. @HB HEARTBEAT EM64 or K4ABC SNR?)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 10px; font-family:ui-monospace, monospace; font-size:13px;" onkeydown="if(event.key==='Enter') sendJs8Tx()">
+      <button onclick="sendJs8Tx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send JS8 TX</button>
+    </div>
+  </div>
+
+  </div>
+  <div class="col-stack">
+  <div class="card">
     <div class="row" style="font-size:12px; color:#8b949e;">
       <span><strong>Panadapter &amp; 60 FPS Waterfall</strong> (Click to tune • Scroll wheel to step)</span>
       <span id="cursor-freq">Hover to inspect frequency</span>
@@ -165,26 +208,11 @@
     <canvas id="aud-wf" width="600" height="140"></canvas>
   </div>
 
-  <div class="card">
-    <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
-      <span><strong>Plugins:</strong>
-        <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
-        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
-        <button id="js8-launch" onclick="sendCmd({cmd:'PUBLISH', event:'js8.launch', data:{}})" title="Launch external JS8Call companion app">Launch JS8Call</button>
-        <button id="js8-tog" class="active" style="display:none;" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF'); document.getElementById('js8-tx-row').style.display=(js8Connected && js8Enabled)?'flex':'none'">JS8Call: ON</button>
-      </span>
-      <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
-    </div>
-    <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:48px; max-height:110px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
-    <div id="js8-tx-row" style="display:none; gap:8px; margin-top:8px;">
-      <input id="js8-tx-input" type="text" placeholder="Type JS8Call message (e.g. @HB HEARTBEAT EM64 or K4ABC SNR?)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 10px; font-family:ui-monospace, monospace; font-size:13px;" onkeydown="if(event.key==='Enter') sendJs8Tx()">
-      <button onclick="sendJs8Tx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send JS8 TX</button>
-    </div>
-  </div>
-
   <div id="if-warning" class="card warn">
     <strong>SDR Front-End Notice:</strong> Active rig reports <code>if_output: false</code>. Ensure an RF T/R switch or isolated RX panadapter tap is inline before transmitting.
   </div>
+  </div>
+</div>
   <script>
     let currentFreq = 14074000, currentMode = "DATA-U", sdrCenter = 14074000, sdrRate = 2000000;
     let zoomFactor = 4, floorDb = -122, rangeDb = 75, peakHold = false, trackCenter = true, fixedAnchor = null;
@@ -584,6 +612,19 @@
         ws.send(JSON.stringify({ cmd: "PUBLISH", event: "modem.rx_offset", data: { hz: rxAudioHz } }));
       });
     });
+    function applyTheme(t) {
+      document.body.className = t === "default" ? "" : "theme-" + t;
+      localStorage.setItem("wavedeck_theme", t);
+    }
+    function togglePanel(id, show) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? "" : "none";
+    }
+    const savedTheme = localStorage.getItem("wavedeck_theme");
+    if (savedTheme) {
+      document.getElementById("theme-select").value = savedTheme;
+      applyTheme(savedTheme);
+    }
   </script>
 </body>
 </html>
