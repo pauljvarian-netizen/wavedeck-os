@@ -364,7 +364,7 @@
       btn.classList.toggle("active", trackCenter);
     }
     function setMode(mode) { ws.send(JSON.stringify({ cmd: "SET_MODE", mode })); }
-    function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: currentFreq + delta })); }
+    function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: Number(currentFreq) + Number(delta) })); }
   </script>
 </body>
 </html>

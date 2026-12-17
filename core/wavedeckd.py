@@ -59,6 +59,16 @@ class RigDriver:
             "mode": "DATA-U",
             "s_meter_raw": 0,
             "s_meter_dbm": -127,
+            "freq_b_hz": 14195000,
+            "rf_power": 35,
+            "af_gain": 80,
+            "rf_gain": 255,
+            "nb": False,
+            "nr": False,
+            "alc_raw": 0,
+            "po_raw": 0,
+            "swr_raw": 0,
+            "usb_audio": "UNKNOWN",
             "alc_raw": 0,
             "po_raw": 0,
             "swr_raw": 0,
@@ -165,6 +175,26 @@ class RigDriver:
                 if m:
                     self.state["tx"] = m.group(1) != "0"
 
+        for key, state_key, is_bool in [
+            ("freq_vfo_b", "freq_b_hz", False),
+            ("rf_power", "rf_power", False),
+            ("af_gain", "af_gain", False),
+            ("rf_gain", "rf_gain", False),
+            ("nb_status", "nb", True),
+            ("nr_status", "nr", True),
+            ("alc_meter", "alc_raw", False),
+            ("po_meter", "po_raw", False),
+            ("swr_meter", "swr_raw", False),
+        ]:
+            if key in self.read_cmds:
+                spec = self.read_cmds[key]
+                resp = self._transact(spec["send"])
+                if resp:
+                    m = re.match(spec["match"], resp)
+                    if m:
+                        val = int(m.group(1))
+                        self.state[state_key] = bool(val) if is_bool else val
+
         self.state["timestamp"] = time.time()
         return self.state
 
@@ -201,6 +231,32 @@ class RigDriver:
             self._trace("TX>", cmd)
             self.ser.write(cmd.encode("ascii"))
             self.state["mode"] = mode_upper
+            return True
+        return False
+
+    def exec_yaml_write(self, action: str, **kwargs: Any) -> bool:
+        if self.sim:
+            if "watts" in kwargs:
+                self.state["rf_power"] = int(kwargs["watts"])
+            elif action == "set_af_gain":
+                self.state["af_gain"] = int(kwargs["val"])
+            elif action == "set_rf_gain":
+                self.state["rf_gain"] = int(kwargs["val"])
+            elif action == "set_nb":
+                self.state["nb"] = bool(int(kwargs["val"]))
+            elif action == "set_nr":
+                self.state["nr"] = bool(int(kwargs["val"]))
+            elif action == "vfo_swap":
+                self.state["freq_hz"], self.state["freq_b_hz"] = self.state["freq_b_hz"], self.state["freq_hz"]
+            elif action == "vfo_a_to_b":
+                self.state["freq_b_hz"] = self.state["freq_hz"]
+            return True
+
+        tpl = self.write_cmds.get(action)
+        if tpl and self.ser:
+            cmd = tpl.format(**kwargs)
+            self._trace("TX>", cmd)
+            self.ser.write(cmd.encode("ascii"))
             return True
         return False
 
@@ -272,6 +328,10 @@ class WaveDeckDaemon:
                     else:
                         self.tx_owner = None
                     self.driver.set_ptt(want_tx)
+                elif cmd == "RIG_ACTION" and "action" in msg:
+                    act = str(msg["action"])
+                    params = {k: v for k, v in msg.items() if k not in ("cmd", "action")}
+                    self.driver.exec_yaml_write(act, **params)
                 elif cmd == "PING":
                     await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
         except websockets.exceptions.ConnectionClosed:
