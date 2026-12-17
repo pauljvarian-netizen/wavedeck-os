@@ -35,9 +35,11 @@ if [[ "$*" != *"--sim"* ]] && command -v systemctl >/dev/null 2>&1; then
   fi
 fi
 
-# 3. Start UI web server on port 8080 (clearing any stale instance first)
-pkill -f "http.server 8080" 2>/dev/null || true
-python3 -m http.server 8080 --directory ui >/dev/null 2>&1 &
+# 3. Free port 8080 safely and start UI server explicitly on 127.0.0.1
+if command -v fuser >/dev/null 2>&1; then
+  fuser -k 8080/tcp >/dev/null 2>&1 || true
+fi
+python3 -m http.server 8080 --bind 127.0.0.1 --directory ui >/dev/null 2>&1 &
 HTTP_PID=$!
 
 echo "===================================================="
@@ -47,10 +49,18 @@ echo " Event Bus  : ws://127.0.0.1:8765"
 echo " Press Ctrl+C once to stop all services cleanly."
 echo "===================================================="
 
-# 3b. Open default browser automatically when a desktop display is available
+# 4. Wait until port 8080 is ready, then open browser
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
-  (sleep 0.8 && (xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1 || google-chrome "http://127.0.0.1:8080" >/dev/null 2>&1)) &
+  (
+    for _ in {1..20}; do
+      if curl -s http://127.0.0.1:8080 >/dev/null 2>&1; then
+        xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1 || true
+        break
+      fi
+      sleep 0.2
+    done
+  ) &
 fi
 
-# 4. Run core daemon in foreground
+# 5. Run core daemon in foreground
 python3 core/wavedeckd.py --rig "$RIG_PROFILE" $EXTRA_ARGS
