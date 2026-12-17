@@ -5,8 +5,9 @@ WaveDeck OS is a lightweight, headless radio daemon and modern browser-based coc
 
 ## Why WaveDeck OS?
 * **Zero Legacy Middleware:** Talks directly to modern transceivers and SDRs over native serial, USB, and network protocols.
-* **Hardware-Agnostic YAML Profiles:** Add support for new radios or receivers by defining simple YAML command maps in `/rigs`—no core C/Python recompilation required.
-* **Headless Core + Modern UI:** Run the lightweight `wavedeckd` engine on a shack PC or Raspberry Pi, and control your spectrum from any modern browser with 60 FPS WebGL waterfalls.
+* **Cross-Platform SDR & Spectrum:** First-class support for Linux, macOS, and Windows—run `wavedeckd` on a shack PC or Raspberry Pi and view 60 FPS WebGL waterfalls in any browser.
+* **Hardware-Agnostic YAML Profiles:** Add support for new radios or receivers by defining simple YAML command maps in `/rigs`—no core recompilation required.
+* **Built-In Hardware Safety:** Automatic PTT disconnect watchdogs and rig-aware RF safety alerts (such as flagging transceivers without dedicated IF outputs when paired with an SDR).
 * **Built for Everyone:** Designed for licensed amateur operators, shortwave listeners (SWLs), and spectrum enthusiasts alike.
 
 ## Architecture Overview
@@ -27,7 +28,7 @@ python3 core/wavedeckd.py --sim
 ```
 
 ## Contributing a Radio Profile
-Own an Icom, Kenwood, Elecraft, Yaesu, or SDR receiver? Check `docs/RIG_PROFILE_SPEC.md` (coming next) to submit a YAML profile for your hardware.
+Own an Icom, Kenwood, Elecraft, Yaesu, or SDR receiver? Check `docs/RIG_PROFILE_SPEC.md` (coming next) to submit a YAML profile or diagnostic CAT trace for your hardware.
 
 ## License
 MIT License — Free to use, modify, and extend.
