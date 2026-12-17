@@ -1,34 +1,36 @@
 # WaveDeck OS
 **The open, cross-radio operating layer for modern spectrum listening and control.**
 
-WaveDeck OS is a lightweight, headless radio daemon and modern browser-based cockpit built to unify transceivers, SDR receivers, and digital signal decoders—without legacy middleware like Hamlib, Flrig, or virtual audio cable spaghetti.
+WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired with a modern browser-based glass cockpit—built to unify transceivers, SDR panadapters, and digital signal tools without legacy middleware like Hamlib, Flrig, or virtual audio cable spaghetti.
 
-## Why WaveDeck OS?
-* **Zero Legacy Middleware:** Talks directly to modern transceivers and SDRs over native serial, USB, and network protocols.
-* **Cross-Platform SDR & Spectrum:** First-class support for Linux, macOS, and Windows—run `wavedeckd` on a shack PC or Raspberry Pi and view 60 FPS WebGL waterfalls in any browser.
-* **Hardware-Agnostic YAML Profiles:** Add support for new radios or receivers by defining simple YAML command maps in `/rigs`—no core recompilation required.
-* **Built-In Hardware Safety:** Automatic PTT disconnect watchdogs and rig-aware RF safety alerts (such as flagging transceivers without dedicated IF outputs when paired with an SDR).
-* **Built for Everyone:** Designed for licensed amateur operators, shortwave listeners (SWLs), and spectrum enthusiasts alike.
+## Key Features (v0.1.0-alpha)
+* **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR.
+* **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
+* **60 FPS Panadapter & Waterfall:** Real-time spectrum analyzer and scrolling waterfall with span zoom (`50 kHz` to `2.00 MHz`), click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
+* **Built-In Hardware Safety & Watchdogs:** Automatic PTT unkey failsafe on WebSocket disconnect, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
+* **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
 
-## Architecture Overview
-```text
-[ Transceivers / SDRs ] <---> [ wavedeckd (Core Daemon) ] <---> [ WebSocket Event Bus ]
-                                       ^                                  |
-                                       |                                  v
-                              [ /rigs/*.yaml ]              [ WaveDeck UI & Plugins ]
-```
+## Quick Start
 
-## Quick Start (Development)
-*Coming in v0.1.0-alpha:*
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com
+cd wavedeck-os
+
+# Create virtual environment (with system site packages for SoapySDR)
+python3 -m venv --system-site-packages venv-host
+source venv-host/bin/activate
 pip install -r requirements.txt
-python3 core/wavedeckd.py --sim
+
+# Launch in hardware-free simulation mode:
+./scripts/start.sh rigs/ftdx10.yaml --sim
+
+# Or launch with live hardware (default: Yaesu FTdx10 + SDRplay):
+./scripts/start.sh
 ```
+Open **`http://127.0.0.1:8080`** in your browser.
 
 ## Contributing a Radio Profile
-Own an Icom, Kenwood, Elecraft, Yaesu, or SDR receiver? Check `docs/RIG_PROFILE_SPEC.md` (coming next) to submit a YAML profile or diagnostic CAT trace for your hardware.
+Own an **Icom IC-7300**, **Kenwood TS-890S**, **Elecraft K4**, **Xiegu G90**, or another transceiver? Open a **[Rig Profile Issue](../../issues/new/choose)** or submit a pull request adding your YAML file to `/rigs` using `docs/RIG_PROFILE_SPEC.md`.
 
 ## License
 MIT License — Free to use, modify, and extend.
