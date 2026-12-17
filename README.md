@@ -5,7 +5,7 @@ WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired w
 
 ![WaveDeck OS Cockpit & 60 FPS Waterfall](docs/images/cockpit-preview.png)
 
-## Key Features (v0.2.3)
+## Key Features (v0.2.4)
 * **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) for external loggers and modems.
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
 * **60 FPS Panadapter & Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio sub-waterfall with click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
@@ -22,6 +22,13 @@ WaveDeck OS keeps its core lightweight and self-contained by separating **embedd
 * **Optional Companion Bridges (`/plugins`):**
   * **JS8Call (`plugins/js8_spots.py`):** JS8Call is not embedded in WaveDeck OS because it does not ship a standalone CLI modem binary. Instead, when JS8Call is running alongside WaveDeck OS (`127.0.0.1:4532` CAT + TCP `2442` API), WaveDeck automatically mirrors JS8 spots onto your waterfalls, displays incoming messages, and provides an in-cockpit JS8 launch & TX message bar.
   * **WSJT-X (`plugins/wsjtx_spots.py`):** Optional UDP spot bridge if you run external WSJT-X for FT8/FT4 transmitting.
+
+## Supported Radio Profiles (`/rigs`)
+* **Yaesu FTdx10 (`rigs/ftdx10.yaml`)** — Verified on hardware (ASCII CAT, `38400` baud)
+* **Yaesu FT-710 (`rigs/ft710.yaml`)** — ASCII CAT (`38400` baud)
+* **Kenwood TS-890S (`rigs/ts890s.yaml`)** — ASCII CAT (`115200` baud, 11-digit VFO)
+* **Icom IC-7300 (`rigs/ic7300.yaml`)** — Native binary CI-V hex (`115200` baud, address `0x94`)
+* **Xiegu G90 (`rigs/g90.yaml`)** — Native binary CI-V hex (`19200` baud, address `0x70`)
 
 ## Quick Start
 

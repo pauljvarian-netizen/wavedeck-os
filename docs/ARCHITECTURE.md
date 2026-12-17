@@ -2,7 +2,7 @@
 
 ## 1. Strict Separation of Concerns
 1. **The Core Daemon (`core/wavedeckd.py`)** has zero UI dependencies. It owns hardware I/O via dedicated worker modules (`core/sdr_engine.py` for wideband IQ, `core/audio_engine.py` for `0–3500 Hz` USB audio FFTs, and `core/rigctl_bridge.py` for Hamlib `rigctld` TCP compatibility on `127.0.0.1:4532`) and broadcasts normalized JSON/binary state over a local WebSocket bus (`ws://127.0.0.1:8765`).
-2. **Hardware Profiles (`rigs/*.yaml`)** define how to parse and format commands for a specific radio or SDR without hardcoding manufacturer logic in Python.
+2. **Hardware Profiles (`rigs/*.yaml`)** define how to parse and format both ASCII CAT (`;`-terminated) and native binary CI-V hex (`FD`-terminated) commands for Yaesu, Kenwood, Icom, and Xiegu transceivers without hardcoding manufacturer logic in Python.
 3. **Decoders & Companion Bridges (`plugins/`):** Modular WebSocket clients (`cw_decoder.py`, `ft8_decoder.py`, `js8_spots.py`) subscribe to audio/rig events and publish decoded text and RF spots back onto the event bus without coupling DSP code to the core daemon.
 4. **The UI (`ui/`)** is a pure client of the WebSocket bus. Any interface—desktop browser, tablet, or custom faceplate—renders state received from the bus and sends standard intent commands (`SET_FREQ`, `SET_MODE`, `PTT`, `RIG_ACTION`).
 5. **Simulation Mode (`--sim`)** is a first-class requirement so contributors can develop UI widgets and plugins without physical radio hardware attached.
