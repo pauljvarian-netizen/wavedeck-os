@@ -154,7 +154,7 @@
     <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
-        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='WSJT-X Spots: '+(spotsEnabled?'ON':'OFF')">WSJT-X Spots: ON</button>
+        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
       </span>
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
