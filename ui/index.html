@@ -179,6 +179,11 @@
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
+    function sendCmd(obj) {
+      if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(obj));
+      }
+    }
     function sendJs8Tx() {
       const inp = document.getElementById("js8-tx-input");
       const txt = inp.value.trim();
