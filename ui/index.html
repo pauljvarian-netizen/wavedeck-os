@@ -2,20 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>WaveDeck OS — Cockpit</title>
+  <title>WaveDeck OS — Cockpit & Panadapter</title>
   <style>
-    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 24px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; max-width: 680px; margin: 0 auto 16px; }
+    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 18px; max-width: 920px; margin: 0 auto 14px; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #21262d; }
     .badge.ok { background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; }
     .badge.tx { background: #da3633; color: #fff; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 46px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; margin: 16px 0; }
-    .meter-wrap { background: #0d1117; border-radius: 6px; height: 14px; overflow: hidden; border: 1px solid #30363d; margin: 8px 0 16px; }
-    .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.12s; }
-    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+    .vfo { font-family: ui-monospace, monospace; font-size: 44px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; margin: 10px 0; }
+    .meter-wrap { background: #0d1117; border-radius: 6px; height: 12px; overflow: hidden; border: 1px solid #30363d; margin: 6px 0 14px; }
+    .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 13px; cursor: pointer; font-weight: 600; }
     button:hover { border-color: #58a6ff; }
     button.active { background: #1f6feb; border-color: #58a6ff; }
+    canvas { display: block; width: 100%; background: #05080c; border: 1px solid #30363d; cursor: crosshair; }
+    #spec-canvas { height: 150px; border-radius: 8px 8px 0 0; border-bottom: none; }
+    #wf-canvas { height: 240px; border-radius: 0 0 8px 8px; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
 </head>
@@ -24,6 +27,7 @@
     <div class="row">
       <div><strong id="rig-model">Connecting to WaveDeck OS...</strong></div>
       <div>
+        <span id="span-label" class="badge">SPAN: 2.0 MHz</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
         <span id="tx-badge" class="badge">RX</span>
       </div>
@@ -34,31 +38,89 @@
       <span id="s-dbm">-127.0 dBm</span>
     </div>
     <div class="meter-wrap"><div id="s-bar" class="meter-bar"></div></div>
-    <div class="row" id="mode-buttons">
-      <button onclick="setMode('LSB')">LSB</button>
-      <button onclick="setMode('USB')">USB</button>
-      <button onclick="setMode('DATA-U')">DATA-U</button>
-      <button onclick="setMode('CW-U')">CW-U</button>
-      <button onclick="setMode('AM')">AM</button>
-      <button onclick="setMode('FM')">FM</button>
-    </div>
-    <div class="row" style="margin-top:14px;">
-      <button onclick="stepFreq(-1000)">-1 kHz</button>
-      <button onclick="stepFreq(-100)">-100 Hz</button>
-      <button onclick="stepFreq(100)">+100 Hz</button>
-      <button onclick="stepFreq(1000)">+1 kHz</button>
+    <div class="row">
+      <div id="mode-buttons">
+        <button onclick="setMode('LSB')">LSB</button>
+        <button onclick="setMode('USB')">USB</button>
+        <button onclick="setMode('DATA-U')">DATA-U</button>
+        <button onclick="setMode('CW-U')">CW-U</button>
+        <button onclick="setMode('AM')">AM</button>
+        <button onclick="setMode('FM')">FM</button>
+      </div>
+      <div>
+        <button onclick="stepFreq(-1000)">-1 kHz</button>
+        <button onclick="stepFreq(-100)">-100 Hz</button>
+        <button onclick="stepFreq(100)">+100 Hz</button>
+        <button onclick="stepFreq(1000)">+1 kHz</button>
+      </div>
     </div>
   </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px; font-size:13px; color:#8b949e;">
+      <span><strong>Live Panadapter &amp; 60 FPS Waterfall</strong> (Click anywhere to tune VFO)</span>
+      <span id="cursor-freq">Hover to inspect frequency</span>
+    </div>
+    <canvas id="spec-canvas" width="1024" height="150"></canvas>
+    <canvas id="wf-canvas" width="1024" height="240"></canvas>
+  </div>
+
   <div id="if-warning" class="card warn">
     <strong>SDR Front-End Notice:</strong> Active rig reports <code>if_output: false</code>. Ensure an RF T/R switch or isolated RX panadapter tap is inline before transmitting.
   </div>
   <script>
-    let currentFreq = 14074000;
+    let currentFreq = 14074000, sdrCenter = 14074000, sdrRate = 2000000;
+    const specCanvas = document.getElementById("spec-canvas");
+    const wfCanvas = document.getElementById("wf-canvas");
+    const sCtx = specCanvas.getContext("2d");
+    const wCtx = wfCanvas.getContext("2d");
+    const wfRow = wCtx.createImageData(1024, 1);
+
     const ws = new WebSocket("ws://127.0.0.1:8765");
+    ws.binaryType = "arraybuffer";
 
     function formatFreq(hz) {
-      const s = String(hz).padStart(9, "0");
+      const s = String(Math.round(hz)).padStart(9, "0");
       return `${Number(s.slice(0, 3))}.${s.slice(3, 6)}.${s.slice(6, 9)}`;
+    }
+
+    function colorMap(norm) {
+      const v = Math.max(0, Math.min(1, norm));
+      if (v < 0.25) return [5, 12, Math.round(40 + v * 600)];
+      if (v < 0.55) return [0, Math.round((v - 0.25) * 750), 220];
+      if (v < 0.82) return [Math.round((v - 0.55) * 940), 235, Math.round(220 - (v - 0.55) * 800)];
+      return [255, Math.round(255 - (v - 0.82) * 900), Math.round((v - 0.82) * 900)];
+    }
+
+    function renderFFT(centerHz, sampleRate, bins) {
+      sdrCenter = centerHz;
+      sdrRate = sampleRate;
+      document.getElementById("span-label").textContent = `SPAN: ${(sampleRate / 1e6).toFixed(2)} MHz`;
+
+      // 1. Spectrum trace
+      sCtx.fillStyle = "#05080c";
+      sCtx.fillRect(0, 0, 1024, 150);
+      sCtx.strokeStyle = "#1f6feb44";
+      sCtx.beginPath();
+      sCtx.moveTo(512, 0); sCtx.lineTo(512, 150);
+      sCtx.stroke();
+
+      sCtx.strokeStyle = "#58a6ff";
+      sCtx.lineWidth = 1.4;
+      sCtx.beginPath();
+      for (let i = 0; i < bins.length; i++) {
+        const norm = (bins[i] + 125) / 85;
+        const y = 148 - Math.max(0, Math.min(1, norm)) * 142;
+        if (i === 0) sCtx.moveTo(i, y); else sCtx.lineTo(i, y);
+        const [r, g, b] = colorMap(norm);
+        const idx = i * 4;
+        wfRow.data[idx] = r; wfRow.data[idx + 1] = g; wfRow.data[idx + 2] = b; wfRow.data[idx + 3] = 255;
+      }
+      sCtx.stroke();
+
+      // 2. Scroll waterfall down 1px and draw newest FFT row at top
+      wCtx.drawImage(wfCanvas, 0, 0, 1024, 239, 0, 1, 1024, 239);
+      wCtx.putImageData(wfRow, 0, 0);
     }
 
     ws.onopen = () => {
@@ -68,6 +130,14 @@
     };
 
     ws.onmessage = (ev) => {
+      if (ev.data instanceof ArrayBuffer) {
+        const view = new DataView(ev.data);
+        const center = view.getFloat64(0, true);
+        const rate = view.getUint32(8, true);
+        const bins = new Float32Array(ev.data, 12);
+        renderFFT(center, rate, bins);
+        return;
+      }
       const msg = JSON.parse(ev.data);
       if (msg.event !== "rig.state") return;
       const d = msg.data;
@@ -80,12 +150,26 @@
       const tx = document.getElementById("tx-badge");
       tx.textContent = d.tx ? "TX ON" : "RX";
       tx.className = d.tx ? "badge tx" : "badge";
-
       document.getElementById("if-warning").style.display = d.if_output ? "none" : "block";
       document.querySelectorAll("#mode-buttons button").forEach(btn => {
         btn.classList.toggle("active", btn.textContent === d.mode);
       });
     };
+
+    function freqFromMouse(e, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = (e.clientX - rect.left) / rect.width;
+      return Math.round(sdrCenter - sdrRate / 2 + ratio * sdrRate);
+    }
+
+    [specCanvas, wfCanvas].forEach(c => {
+      c.addEventListener("mousemove", e => {
+        document.getElementById("cursor-freq").textContent = `${formatFreq(freqFromMouse(e, c))} Hz`;
+      });
+      c.addEventListener("click", e => {
+        ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: freqFromMouse(e, c) }));
+      });
+    });
 
     function setMode(mode) { ws.send(JSON.stringify({ cmd: "SET_MODE", mode })); }
     function stepFreq(delta) { ws.send(JSON.stringify({ cmd: "SET_FREQ", freq_hz: currentFreq + delta })); }
