@@ -2,6 +2,8 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+pkill -f "core/wavedeckd.py" 2>/dev/null || true
+sleep 0.3
 
 RIG_PROFILE="${1:-rigs/ftdx10.yaml}"
 EXTRA_ARGS="${*:2}"
