@@ -47,5 +47,10 @@ echo " Event Bus  : ws://127.0.0.1:8765"
 echo " Press Ctrl+C once to stop all services cleanly."
 echo "===================================================="
 
+# 3b. Open default browser automatically when a desktop display is available
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  (sleep 0.8 && (xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1 || google-chrome "http://127.0.0.1:8080" >/dev/null 2>&1)) &
+fi
+
 # 4. Run core daemon in foreground
 python3 core/wavedeckd.py --rig "$RIG_PROFILE" $EXTRA_ARGS
