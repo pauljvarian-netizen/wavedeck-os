@@ -5,6 +5,7 @@ meta:
   category: transceiver
   author: WaveDeck OS Core
   tested_on_hardware: true
+
 transport:
   type: serial
   default_port: /dev/ttyUSB0
@@ -12,62 +13,92 @@ transport:
   data_bits: 8
   parity: N
   stop_bits: 1
-  terminator: ;
+  terminator: ";"
   timeout_ms: 250
+
 capabilities:
   freq_min_hz: 30000
   freq_max_hz: 75000000
+  min_power_watts: 5
   max_power_watts: 100
   dual_vfo: true
   dual_receiver: false
   if_output: false
-modes:
-  LSB: '1'
-  USB: '2'
-  CW-U: '3'
-  FM: '4'
-  AM: '5'
-  RTTY-L: '6'
-  CW-L: '7'
-  DATA-L: '8'
-  RTTY-U: '9'
-  DATA-FM: A
-  FM-N: B
-  DATA-U: C
-  AM-N: D
-  PSK: E
-commands:
-  read:
-    freq_vfo_a:
-      send: FA;
-      match: ^FA(\d{9});$
-      parse_int: true
-    mode_main:
-      send: MD0;
-      match: ^MD0([1-9A-E]);$
-    s_meter:
-      send: SM0;
-      match: ^SM0(\d{3});$
-      parse_int: true
-    tx_status:
-      send: TX;
-      match: ^TX([012]);$
-    alc_meter:
-      send: RM4;
-      match: ^RM4(\d{3})\d{3};$
-    po_meter:
-      send: RM5;
-      match: ^RM5(\d{3})\d{3};$
-    swr_meter:
-      send: RM6;
-      match: ^RM6(\d{3})\d{3};$
-  write:
-    set_freq_vfo_a: FA{freq_hz:09d};
-    set_mode_main: MD0{mode_code};
-    ptt_on: TX1;
-    ptt_off: TX0;
+
 audio:
-  device_match: USB AUDIO  CODEC
+  device_match: "USB AUDIO  CODEC"
   sample_rate: 48000
   target_rx_db_min: -45
   target_rx_db_max: -25
+
+modes:
+  LSB: "1"
+  USB: "2"
+  CW-U: "3"
+  FM: "4"
+  AM: "5"
+  RTTY-L: "6"
+  CW-L: "7"
+  DATA-L: "8"
+  RTTY-U: "9"
+  DATA-FM: "A"
+  FM-N: "B"
+  DATA-U: "C"
+  AM-N: "D"
+  PSK: "E"
+
+commands:
+  read:
+    freq_vfo_a:
+      send: "FA;"
+      match: "^FA(\\d{9});$"
+    freq_vfo_b:
+      send: "FB;"
+      match: "^FB(\\d{9});$"
+    mode_main:
+      send: "MD0;"
+      match: "^MD0([1-9A-E]);$"
+    s_meter:
+      send: "SM0;"
+      match: "^SM0(\\d{3});$"
+    tx_status:
+      send: "TX;"
+      match: "^TX([012]);$"
+    rf_power:
+      send: "PC;"
+      match: "^PC(\\d{3});$"
+    af_gain:
+      send: "AG0;"
+      match: "^AG0(\\d{3});$"
+    rf_gain:
+      send: "RG0;"
+      match: "^RG0(\\d{3});$"
+    nb_status:
+      send: "NB0;"
+      match: "^NB0([01]);$"
+    nr_status:
+      send: "NR0;"
+      match: "^NR0([01]);$"
+    alc_meter:
+      send: "RM4;"
+      match: "^RM4(\\d{3})\\d{3};$"
+    po_meter:
+      send: "RM5;"
+      match: "^RM5(\\d{3})\\d{3};$"
+    swr_meter:
+      send: "RM6;"
+      match: "^RM6(\\d{3})\\d{3};$"
+
+  write:
+    set_freq_vfo_a: "FA{freq_hz:09d};"
+    set_mode_main: "MD0{mode_code};"
+    set_rf_power: "PC{watts:03d};"
+    set_af_gain: "AG0{val:03d};"
+    set_rf_gain: "RG0{val:03d};"
+    set_nb: "NB0{val};"
+    set_nr: "NR0{val};"
+    vfo_swap: "SV;"
+    vfo_a_to_b: "AB;"
+    atu_tune: "AC002;"
+    ptt_on: "TX1;"
+    ptt_off: "TX0;"
