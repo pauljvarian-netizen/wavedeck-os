@@ -158,7 +158,7 @@
       sCtx.fillStyle = "#05080c";
       sCtx.fillRect(0, 0, 1024, 155);
 
-      const stepOptions =;
+      const stepOptions = new Array(5000, 10000, 25000, 50000, 100000, 250000, 500000);
       const gridStep = stepOptions.find(s => viewSpan / s <= 10) || 500000;
       const firstTick = Math.ceil(startHz / gridStep) * gridStep;
       sCtx.font = "11px ui-monospace, monospace";
