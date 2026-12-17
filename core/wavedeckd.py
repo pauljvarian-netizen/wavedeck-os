@@ -19,6 +19,7 @@ import serial
 import websockets
 import yaml
 
+from rigctl_bridge import RigctlBridge
 from sdr_engine import SDREngine
 
 logging.basicConfig(
@@ -298,6 +299,7 @@ class WaveDeckDaemon:
         self.port = port
         self.clients: Set[Any] = set()
         self.tx_owner: Optional[Any] = None
+        self.rigctl = RigctlBridge(driver, host=host, port=4532)
 
     async def broadcast_json(self, event_type: str, data: Dict[str, Any]) -> None:
         if not self.clients:
@@ -387,6 +389,7 @@ class WaveDeckDaemon:
         httpd = ThreadingHTTPServer((self.host, 8080), handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         log.info(f"WaveDeck Cockpit UI serving on http://{self.host}:8080")
+        await self.rigctl.start()
         log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
         try:
             async with websockets.serve(self.handle_client, self.host, self.port):
@@ -395,6 +398,7 @@ class WaveDeckDaemon:
                     tasks.append(asyncio.create_task(self.sdr_loop()))
                 await asyncio.gather(*tasks)
         finally:
+            await self.rigctl.stop()
             if self.sdr:
                 self.sdr.stop()
             self.driver.close()
