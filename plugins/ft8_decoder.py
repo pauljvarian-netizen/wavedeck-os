@@ -52,7 +52,7 @@ async def capture_and_decode(tmp_dir: Path, jt9_bin: str, alsa_dev: str, slot_ts
     if wav_path.exists():
         wav_path.unlink()
 
-    rec_cmd = ["arecord", "-D", alsa_dev, "-f", "S16_LE", "-r", "12000", "-c", "1", "-d", "13", "-q", str(wav_path)]
+    rec_cmd = ["arecord", "-D", alsa_dev, "-f", "S16_LE", "-r", "12000", "-c", "1", "-d", "14", "-q", str(wav_path)]
     proc = await asyncio.create_subprocess_exec(*rec_cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     await proc.wait()
 
@@ -115,13 +115,21 @@ async def run_plugin(ws_url: str, jt9_bin: str) -> None:
         finally:
             listener.cancel()
 
+async def run_forever(ws_url: str, jt9_bin: str) -> None:
+    while True:
+        try:
+            await run_plugin(ws_url, jt9_bin)
+        except Exception as e:
+            log.warning(f"Bus not ready ({e}), retrying in 1.5s...")
+            await asyncio.sleep(1.5)
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="WaveDeck OS Native FT8 Decoder Plugin")
     ap.add_argument("--ws", default="ws://127.0.0.1:8765", help="WaveDeck WebSocket bus URL")
     ap.add_argument("--jt9", default="/usr/bin/jt9", help="Path to jt9 binary")
     args = ap.parse_args()
     try:
-        asyncio.run(run_plugin(args.ws, args.jt9))
+        asyncio.run(run_forever(args.ws, args.jt9))
     except KeyboardInterrupt:
         log.info("FT8 decoder plugin stopped.")
 
