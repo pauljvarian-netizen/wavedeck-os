@@ -47,7 +47,8 @@ class RigDriver:
 
         self.sim = sim
         self.port_name = port_override or self.transport.get("default_port", "/dev/ttyUSB0")
-        self.terminator = self.transport.get("terminator", ";").encode("ascii")
+        self.framing = self.transport.get("framing", "ascii").lower()
+        self.terminator = b"\xfd" if self.framing == "civ_hex" else self.transport.get("terminator", ";").encode("ascii")
         self.ser: Optional[serial.Serial] = None
         self._io_lock = threading.Lock()
         self._poll_tick = 0
@@ -122,18 +123,41 @@ class RigDriver:
             self.ser.close()
         self.state["connected"] = False
 
+    @staticmethod
+    def _hz_to_civ_bcd(freq_hz: int) -> str:
+        s = f"{int(freq_hz):010d}"
+        pairs = [s[8:10], s[6:8], s[4:6], s[2:4], s[0:2]]
+        return " ".join(pairs)
+
+    @staticmethod
+    def _civ_bcd_to_hz(bcd_str: str) -> int:
+        pairs = bcd_str.strip().split()
+        if len(pairs) != 5:
+            return 0
+        digits = "".join(reversed(pairs))
+        return int(digits)
+
     def _transact(self, cmd: str) -> Optional[str]:
         if self.sim or not self.ser or not self.ser.is_open:
             return None
         with self._io_lock:
             try:
                 self._trace("TX>", cmd)
-                self.ser.write(cmd.encode("ascii"))
-                raw = self.ser.read_until(self.terminator)
-                resp = raw.decode("ascii", errors="ignore").strip()
+                if self.framing == "civ_hex":
+                    tx_bytes = bytes.fromhex(cmd)
+                    self.ser.reset_input_buffer()
+                    self.ser.write(tx_bytes)
+                    raw = self.ser.read_until(b"\xfd")
+                    if raw == tx_bytes:
+                        raw = self.ser.read_until(b"\xfd")
+                    resp = " ".join(f"{b:02X}" for b in raw)
+                else:
+                    self.ser.write(cmd.encode("ascii"))
+                    raw = self.ser.read_until(self.terminator)
+                    resp = raw.decode("ascii", errors="ignore").strip()
                 self._trace("RX<", resp)
                 return resp
-            except serial.SerialException as e:
+            except (serial.SerialException, ValueError) as e:
                 log.error(f"Serial I/O error: {e}")
                 self.state["connected"] = False
                 return None
@@ -144,11 +168,17 @@ class RigDriver:
         with self._io_lock:
             try:
                 self._trace("TX>", cmd)
-                self.ser.write(cmd.encode("ascii"))
-                self.ser.flush()
+                if self.framing == "civ_hex":
+                    tx_bytes = bytes.fromhex(cmd)
+                    self.ser.write(tx_bytes)
+                    self.ser.flush()
+                    self.ser.read_until(b"\xfd")
+                else:
+                    self.ser.write(cmd.encode("ascii"))
+                    self.ser.flush()
                 self._poll_tick = 0  # Force immediate state refresh on next poll
                 return True
-            except serial.SerialException as e:
+            except (serial.SerialException, ValueError) as e:
                 log.error(f"Serial write error: {e}")
                 return False
 
@@ -166,7 +196,7 @@ class RigDriver:
             if resp:
                 m = re.match(spec["match"], resp)
                 if m:
-                    self.state["freq_hz"] = int(m.group(1))
+                    self.state["freq_hz"] = self._civ_bcd_to_hz(m.group(1)) if spec.get("bcd_freq") else int(m.group(1))
 
         if "mode_main" in self.read_cmds:
             spec = self.read_cmds["mode_main"]
@@ -183,7 +213,7 @@ class RigDriver:
             if resp:
                 m = re.match(spec["match"], resp)
                 if m:
-                    raw_val = int(m.group(1))
+                    raw_val = int(m.group(1).replace(" ", "")) if spec.get("bcd_val") else int(m.group(1))
                     self.state["s_meter_raw"] = raw_val
                     self.state["s_meter_dbm"] = round(-127 + (raw_val / 255.0) * 114, 1)
 
@@ -214,7 +244,8 @@ class RigDriver:
                   if resp:
                       m = re.match(spec["match"], resp)
                       if m:
-                          val = int(m.group(1))
+                          raw_str = m.group(1).replace(" ", "") if spec.get("bcd_val") else m.group(1)
+                          val = int(raw_str)
                           self.state[state_key] = bool(val) if is_bool else val
 
         self.state["timestamp"] = time.time()
@@ -231,7 +262,7 @@ class RigDriver:
             return True
         tpl = self.write_cmds.get("set_freq_vfo_a")
         if tpl and self.ser:
-            cmd = tpl.format(freq_hz=freq_hz)
+            cmd = tpl.format(freq_hz=freq_hz, freq_bcd=self._hz_to_civ_bcd(freq_hz))
             if self._write_raw(cmd):
                 self.state["freq_hz"] = freq_hz
                 return True

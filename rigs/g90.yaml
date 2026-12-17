@@ -1,0 +1,69 @@
+meta:
+  manufacturer: Xiegu
+  model: G90
+  id: xiegu-g90
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  type: serial
+  framing: civ_hex
+  civ_address: "70"
+  default_port: /dev/ttyUSB0
+  baud_rate: 19200
+  data_bits: 8
+  parity: N
+  stop_bits: 1
+  terminator: "FD"
+  timeout_ms: 300
+
+capabilities:
+  freq_min_hz: 500000
+  freq_max_hz: 30000000
+  min_power_watts: 1
+  max_power_watts: 20
+  dual_vfo: true
+  dual_receiver: false
+  if_output: true
+
+audio:
+  device_match: "USB Audio CODEC"
+  sample_rate: 48000
+  target_rx_db_min: -45
+  target_rx_db_max: -25
+
+modes:
+  LSB: "00 01"
+  USB: "01 01"
+  AM: "02 01"
+  CW-U: "03 01"
+  CW-L: "07 01"
+  DATA-L: "00 01"
+  DATA-U: "01 01"
+
+commands:
+  read:
+    freq_vfo_a:
+      send: "FE FE 70 E0 03 FD"
+      match: "^FE FE E0 70 03 ((?:[0-9A-F]{2}\\s){4}[0-9A-F]{2}) FD$"
+      bcd_freq: true
+    mode_main:
+      send: "FE FE 70 E0 04 FD"
+      match: "^FE FE E0 70 04 ([0-9A-F]{2} [0-9A-F]{2}) FD$"
+    s_meter:
+      send: "FE FE 70 E0 15 02 FD"
+      match: "^FE FE E0 70 15 02 ([0-9]{2} [0-9]{2}) FD$"
+      bcd_val: true
+    tx_status:
+      send: "FE FE 70 E0 1C 00 FD"
+      match: "^FE FE E0 70 1C 00 0([01]) FD$"
+
+  write:
+    set_freq_vfo_a: "FE FE 70 E0 05 {freq_bcd} FD"
+    set_mode_main: "FE FE 70 E0 06 {mode_code} FD"
+    vfo_swap: "FE FE 70 E0 07 B0 FD"
+    vfo_a_to_b: "FE FE 70 E0 07 A0 FD"
+    atu_tune: "FE FE 70 E0 1C 01 02 FD"
+    ptt_on: "FE FE 70 E0 1C 00 01 FD"
+    ptt_off: "FE FE 70 E0 1C 00 00 FD"
