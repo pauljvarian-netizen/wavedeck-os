@@ -47,6 +47,8 @@ class RigDriver:
         self.port_name = port_override or self.transport.get("default_port", "/dev/ttyUSB0")
         self.terminator = self.transport.get("terminator", ";").encode("ascii")
         self.ser: Optional[serial.Serial] = None
+        self._io_lock = threading.Lock()
+        self._poll_tick = 0
         self.trace_file = trace_file
 
         self.state: Dict[str, Any] = {
@@ -120,17 +122,32 @@ class RigDriver:
     def _transact(self, cmd: str) -> Optional[str]:
         if self.sim or not self.ser or not self.ser.is_open:
             return None
-        try:
-            self._trace("TX>", cmd)
-            self.ser.write(cmd.encode("ascii"))
-            raw = self.ser.read_until(self.terminator)
-            resp = raw.decode("ascii", errors="ignore").strip()
-            self._trace("RX<", resp)
-            return resp
-        except serial.SerialException as e:
-            log.error(f"Serial I/O error: {e}")
-            self.state["connected"] = False
-            return None
+        with self._io_lock:
+            try:
+                self._trace("TX>", cmd)
+                self.ser.write(cmd.encode("ascii"))
+                raw = self.ser.read_until(self.terminator)
+                resp = raw.decode("ascii", errors="ignore").strip()
+                self._trace("RX<", resp)
+                return resp
+            except serial.SerialException as e:
+                log.error(f"Serial I/O error: {e}")
+                self.state["connected"] = False
+                return None
+
+    def _write_raw(self, cmd: str) -> bool:
+        if self.sim or not self.ser or not self.ser.is_open:
+            return False
+        with self._io_lock:
+            try:
+                self._trace("TX>", cmd)
+                self.ser.write(cmd.encode("ascii"))
+                self.ser.flush()
+                self._poll_tick = 0  # Force immediate state refresh on next poll
+                return True
+            except serial.SerialException as e:
+                log.error(f"Serial write error: {e}")
+                return False
 
     def poll(self) -> Dict[str, Any]:
         if self.sim:
@@ -175,25 +192,27 @@ class RigDriver:
                 if m:
                     self.state["tx"] = m.group(1) != "0"
 
-        for key, state_key, is_bool in [
-            ("freq_vfo_b", "freq_b_hz", False),
-            ("rf_power", "rf_power", False),
-            ("af_gain", "af_gain", False),
-            ("rf_gain", "rf_gain", False),
-            ("nb_status", "nb", True),
-            ("nr_status", "nr", True),
-            ("alc_meter", "alc_raw", False),
-            ("po_meter", "po_raw", False),
-            ("swr_meter", "swr_raw", False),
-        ]:
-            if key in self.read_cmds:
-                spec = self.read_cmds[key]
-                resp = self._transact(spec["send"])
-                if resp:
-                    m = re.match(spec["match"], resp)
-                    if m:
-                        val = int(m.group(1))
-                        self.state[state_key] = bool(val) if is_bool else val
+        self._poll_tick += 1
+        if self._poll_tick % 6 == 1:
+          for key, state_key, is_bool in [
+              ("freq_vfo_b", "freq_b_hz", False),
+              ("rf_power", "rf_power", False),
+              ("af_gain", "af_gain", False),
+              ("rf_gain", "rf_gain", False),
+              ("nb_status", "nb", True),
+              ("nr_status", "nr", True),
+              ("alc_meter", "alc_raw", False),
+              ("po_meter", "po_raw", False),
+              ("swr_meter", "swr_raw", False),
+          ]:
+              if key in self.read_cmds:
+                  spec = self.read_cmds[key]
+                  resp = self._transact(spec["send"])
+                  if resp:
+                      m = re.match(spec["match"], resp)
+                      if m:
+                          val = int(m.group(1))
+                          self.state[state_key] = bool(val) if is_bool else val
 
         self.state["timestamp"] = time.time()
         return self.state
@@ -210,10 +229,9 @@ class RigDriver:
         tpl = self.write_cmds.get("set_freq_vfo_a")
         if tpl and self.ser:
             cmd = tpl.format(freq_hz=freq_hz)
-            self._trace("TX>", cmd)
-            self.ser.write(cmd.encode("ascii"))
-            self.state["freq_hz"] = freq_hz
-            return True
+            if self._write_raw(cmd):
+                self.state["freq_hz"] = freq_hz
+                return True
         return False
 
     def set_mode(self, mode_name: str) -> bool:
@@ -228,10 +246,9 @@ class RigDriver:
         tpl = self.write_cmds.get("set_mode_main")
         if tpl and self.ser:
             cmd = tpl.format(mode_code=code)
-            self._trace("TX>", cmd)
-            self.ser.write(cmd.encode("ascii"))
-            self.state["mode"] = mode_upper
-            return True
+            if self._write_raw(cmd):
+                self.state["mode"] = mode_upper
+                return True
         return False
 
     def exec_yaml_write(self, action: str, **kwargs: Any) -> bool:
@@ -254,10 +271,7 @@ class RigDriver:
 
         tpl = self.write_cmds.get(action)
         if tpl and self.ser:
-            cmd = tpl.format(**kwargs)
-            self._trace("TX>", cmd)
-            self.ser.write(cmd.encode("ascii"))
-            return True
+            return self._write_raw(tpl.format(**kwargs))
         return False
 
     def set_ptt(self, active: bool) -> bool:
@@ -268,9 +282,7 @@ class RigDriver:
             self.state["tx"] = active
             log.info(f"[SIM] PTT -> {'ON (KEYED)' if active else 'OFF (RX)'}")
             return True
-        if self.ser:
-            self._trace("TX>", cmd)
-            self.ser.write(cmd.encode("ascii"))
+        if self.ser and self._write_raw(cmd):
             self.state["tx"] = active
             log.info(f"PTT -> {'ON (KEYED)' if active else 'OFF (RX)'}")
             return True
