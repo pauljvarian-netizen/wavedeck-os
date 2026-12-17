@@ -4,24 +4,28 @@
   <meta charset="UTF-8" />
   <title>WaveDeck OS — Cockpit & Panadapter</title>
   <style>
-    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 18px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; max-width: 960px; margin: 0 auto 12px; }
+    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; margin: 0; padding: 16px; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 15px; max-width: 980px; margin: 0 auto 12px; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #21262d; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #21262d; }
     .badge.ok { background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; }
+    .badge.good { background: #2ea04322; color: #3fb950; border: 1px solid #2ea043; }
+    .badge.warn-b { background: #d2992222; color: #e3b341; border: 1px solid #d29922; }
     .badge.tx { background: #da3633; color: #fff; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 42px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; margin: 8px 0; }
-    .meter-wrap { background: #0d1117; border-radius: 6px; height: 10px; overflow: hidden; border: 1px solid #30363d; margin: 6px 0 12px; }
+    .vfo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0; }
+    .vfo { font-family: ui-monospace, monospace; font-size: 40px; font-weight: 700; letter-spacing: 2px; color: #58a6ff; }
+    .vfo-b { font-family: ui-monospace, monospace; font-size: 20px; color: #8b949e; }
+    .meter-wrap { background: #0d1117; border-radius: 6px; height: 10px; overflow: hidden; border: 1px solid #30363d; margin: 5px 0 12px; }
     .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
-    button, select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; }
+    button, select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
     button:hover, select:hover { border-color: #58a6ff; }
     button.active { background: #1f6feb; border-color: #58a6ff; }
-    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 10px; background: #0d1117; padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; font-size: 12px; }
+    .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-top: 10px; background: #0d1117; padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; font-size: 12px; }
     .ctrl-item { display: flex; flex-direction: column; gap: 4px; }
     .ctrl-item label { display: flex; justify-content: space-between; color: #8b949e; }
     input[type=range] { width: 100%; accent-color: #58a6ff; cursor: pointer; }
     canvas { display: block; width: 100%; background: #05080c; border: 1px solid #30363d; cursor: crosshair; }
-    #spec-canvas { height: 155px; border-radius: 8px 8px 0 0; border-bottom: none; }
+    #spec-canvas { height: 155px; border-radius: 8px 8px 0 0; border-bottom: none; margin-top: 10px; }
     #wf-canvas { height: 245px; border-radius: 0 0 8px 8px; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
@@ -30,14 +34,26 @@
   <div class="card">
     <div class="row">
       <div><strong id="rig-model">Connecting to WaveDeck OS...</strong></div>
-      <div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
         <span id="tx-badge" class="badge">RX</span>
       </div>
     </div>
-    <div id="vfo-display" class="vfo">14.074.000</div>
+    <div class="vfo-row">
+      <div><span style="font-size:11px; color:#8b949e;">VFO A</span><div id="vfo-display" class="vfo">14.074.000</div></div>
+      <div>
+        <span style="font-size:11px; color:#8b949e;">VFO B</span>
+        <div id="vfob-display" class="vfo-b">14.195.000</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button onclick="rigAction('vfo_swap')">A↔B</button>
+        <button onclick="rigAction('vfo_a_to_b')">A=B</button>
+        <button onclick="rigAction('atu_tune')">ATU Tune</button>
+      </div>
+    </div>
     <div class="row" style="font-size:12px; color:#8b949e;">
-      <span>S-Meter</span>
+      <span id="meter-label">S-Meter (RX)</span>
       <span id="s-dbm">-127.0 dBm</span>
     </div>
     <div class="meter-wrap"><div id="s-bar" class="meter-bar"></div></div>
@@ -57,10 +73,28 @@
         <button onclick="stepFreq(1000)">+1 kHz</button>
       </div>
     </div>
+    <div class="ctrl-grid">
+      <div class="ctrl-item">
+        <label><span>RF Power</span><span id="pwr-val">35 W</span></label>
+        <input id="pwr-slider" type="range" min="5" max="100" value="35" onchange="rigAction('set_rf_power', {watts: Number(this.value)})" oninput="document.getElementById('pwr-val').textContent=this.value+' W'" />
+      </div>
+      <div class="ctrl-item">
+        <label><span>AF Gain</span><span id="af-val">80</span></label>
+        <input id="af-slider" type="range" min="0" max="255" value="80" onchange="rigAction('set_af_gain', {val: Number(this.value)})" oninput="document.getElementById('af-val').textContent=this.value" />
+      </div>
+      <div class="ctrl-item">
+        <label><span>Rig RF Gain</span><span id="rfg-val">255</span></label>
+        <input id="rfg-slider" type="range" min="0" max="255" value="255" onchange="rigAction('set_rf_gain', {val: Number(this.value)})" oninput="document.getElementById('rfg-val').textContent=this.value" />
+      </div>
+      <div class="ctrl-item" style="justify-content:center; flex-direction:row; align-items:center; gap:8px;">
+        <button id="nb-btn" onclick="toggleDsp('nb', 'set_nb')">NB</button>
+        <button id="nr-btn" onclick="toggleDsp('nr', 'set_nr')">DNR</button>
+      </div>
+    </div>
   </div>
 
   <div class="card">
-    <div class="row" style="margin-bottom:8px; font-size:12px; color:#8b949e;">
+    <div class="row" style="font-size:12px; color:#8b949e;">
       <span><strong>Panadapter &amp; 60 FPS Waterfall</strong> (Click to tune • Scroll wheel to step)</span>
       <span id="cursor-freq">Hover to inspect frequency</span>
     </div>
@@ -105,6 +139,7 @@
     let currentFreq = 14074000, currentMode = "DATA-U", sdrCenter = 14074000, sdrRate = 2000000;
     let zoomFactor = 4, floorDb = -122, rangeDb = 75, peakHold = false, trackCenter = true, fixedAnchor = null;
     let peakBins = new Float32Array(1024).fill(-150);
+    let rigState = { nb: false, nr: false };
 
     const specCanvas = document.getElementById("spec-canvas");
     const wfCanvas = document.getElementById("wf-canvas");
@@ -226,22 +261,53 @@
       if (ev.data instanceof ArrayBuffer) {
         const view = new DataView(ev.data);
         renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
-        return [-300, 2700];
+        return;
       }
       const msg = JSON.parse(ev.data);
-      if (msg.event !== "rig.state") return [-300, 2700];
+      if (msg.event !== "rig.state") return;
       const d = msg.data;
+      rigState = d;
       currentFreq = d.freq_hz;
       currentMode = d.mode;
       if (fixedAnchor === null) fixedAnchor = currentFreq;
+
       document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
       document.getElementById("vfo-display").textContent = formatFreq(d.freq_hz);
-      document.getElementById("s-dbm").textContent = `${d.s_meter_dbm} dBm`;
-      document.getElementById("s-bar").style.width = `${Math.min(100, (d.s_meter_raw / 255) * 100)}%`;
+      document.getElementById("vfob-display").textContent = formatFreq(d.freq_b_hz || 14195000);
+
+      const usb = document.getElementById("usb-badge");
+      usb.textContent = `USB AUDIO: ${d.usb_audio || "UNKNOWN"}`;
+      usb.className = d.usb_audio === "READY" ? "badge good" : "badge warn-b";
 
       const tx = document.getElementById("tx-badge");
       tx.textContent = d.tx ? "TX ON" : "RX";
       tx.className = d.tx ? "badge tx" : "badge";
+
+      if (d.tx) {
+        document.getElementById("meter-label").textContent = "TX Telemetry (Power / ALC / SWR)";
+        document.getElementById("s-dbm").textContent = `PO: ${d.po_raw} | ALC: ${d.alc_raw} | SWR: ${d.swr_raw}`;
+        document.getElementById("s-bar").style.width = `${Math.min(100, (d.alc_raw / 255) * 100)}%`;
+      } else {
+        document.getElementById("meter-label").textContent = "S-Meter (RX)";
+        document.getElementById("s-dbm").textContent = `${d.s_meter_dbm} dBm`;
+        document.getElementById("s-bar").style.width = `${Math.min(100, (d.s_meter_raw / 255) * 100)}%`;
+      }
+
+      if (document.activeElement.id !== "pwr-slider") {
+        document.getElementById("pwr-slider").value = d.rf_power;
+        document.getElementById("pwr-val").textContent = `${d.rf_power} W`;
+      }
+      if (document.activeElement.id !== "af-slider") {
+        document.getElementById("af-slider").value = d.af_gain;
+        document.getElementById("af-val").textContent = d.af_gain;
+      }
+      if (document.activeElement.id !== "rfg-slider") {
+        document.getElementById("rfg-slider").value = d.rf_gain;
+        document.getElementById("rfg-val").textContent = d.rf_gain;
+      }
+
+      document.getElementById("nb-btn").classList.toggle("active", Boolean(d.nb));
+      document.getElementById("nr-btn").classList.toggle("active", Boolean(d.nr));
       document.getElementById("if-warning").style.display = d.if_output ? "none" : "block";
       document.querySelectorAll("#mode-buttons button").forEach(btn => {
         btn.classList.toggle("active", btn.textContent === d.mode);
@@ -268,6 +334,8 @@
       }, { passive: false });
     });
 
+    function rigAction(action, params = {}) { ws.send(JSON.stringify({ cmd: "RIG_ACTION", action, ...params })); }
+    function toggleDsp(key, action) { rigAction(action, { val: rigState[key] ? 0 : 1 }); }
     function setZoom(z) { zoomFactor = z; resetPeak(); }
     function updateGain(val) {
       document.getElementById("gain-val").textContent = `${val} dB`;
