@@ -3,6 +3,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 pkill -f "core/wavedeckd.py" 2>/dev/null || true
+pkill -f "plugins/cw_decoder.py" 2>/dev/null || true
 sleep 0.3
 
 RIG_PROFILE="${1:-rigs/ftdx10.yaml}"
@@ -24,4 +25,5 @@ if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   (sleep 1.0 && xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1) &
 fi
 
+(sleep 1.5 && python3 plugins/cw_decoder.py >/dev/null 2>&1) &
 exec python3 core/wavedeckd.py --rig "$RIG_PROFILE" $EXTRA_ARGS

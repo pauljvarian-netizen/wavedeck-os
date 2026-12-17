@@ -150,6 +150,14 @@
     <canvas id="aud-wf" width="600" height="140"></canvas>
   </div>
 
+  <div class="card">
+    <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
+      <span><strong>Plugin Decoder Console</strong> (Right-click audio waterfall above to lock CW pitch)</span>
+      <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
+    </div>
+    <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:48px; max-height:110px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
+  </div>
+
   <div id="if-warning" class="card warn">
     <strong>SDR Front-End Notice:</strong> Active rig reports <code>if_output: false</code>. Ensure an RF T/R switch or isolated RX panadapter tap is inline before transmitting.
   </div>
@@ -338,6 +346,12 @@
         return;
       }
       const msg = JSON.parse(ev.data);
+      if (msg.event === "modem.decode") {
+        const box = document.getElementById("decode-box");
+        box.textContent += (msg.data.text || "");
+        box.scrollTop = box.scrollHeight;
+        return;
+      }
       if (msg.event !== "rig.state") return;
       const d = msg.data;
       rigState = d;
@@ -455,6 +469,7 @@
         const rect = c.getBoundingClientRect();
         rxAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
         document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
+        ws.send(JSON.stringify({ cmd: "PUBLISH", event: "modem.rx_offset", data: { hz: rxAudioHz } }));
       });
     });
   </script>
