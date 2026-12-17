@@ -166,6 +166,7 @@
     let zoomFactor = 4, floorDb = -122, rangeDb = 75, peakHold = false, trackCenter = true, fixedAnchor = null;
     let peakBins = new Float32Array(1024).fill(-150);
     let rigState = { nb: false, nr: false };
+    let rfSpots = [];
 
     const specCanvas = document.getElementById("spec-canvas");
     const wfCanvas = document.getElementById("wf-canvas");
@@ -325,6 +326,20 @@
         sCtx.stroke();
       }
 
+      // Draw active RF callsign spots (45s TTL)
+      const nowSec = Date.now() / 1000;
+      rfSpots = rfSpots.filter(sp => nowSec - sp.ts < 45);
+      sCtx.font = "bold 11px ui-monospace, monospace";
+      sCtx.textAlign = "center";
+      rfSpots.forEach((sp, idx) => {
+        if (sp.freq_hz >= startHz && sp.freq_hz <= startHz + viewSpan) {
+          const sx = ((sp.freq_hz - startHz) / viewSpan) * 1024;
+          const rowY = 28 + (idx % 4) * 14;
+          sCtx.fillStyle = "#e3b341";
+          sCtx.fillText(`${sp.call} (${sp.snr > 0 ? "+" + sp.snr : sp.snr})`, sx, rowY);
+        }
+      });
+
       wCtx.drawImage(wfCanvas, 0, 0, 1024, 244, 0, 1, 1024, 244);
       wCtx.putImageData(wfRow, 0, 0);
     }
@@ -346,6 +361,12 @@
         return;
       }
       const msg = JSON.parse(ev.data);
+      if (msg.event === "spot.rf") {
+        const sp = { ...msg.data, ts: Date.now() / 1000 };
+        rfSpots = rfSpots.filter(x => x.call !== sp.call);
+        rfSpots.push(sp);
+        return;
+      }
       if (msg.event === "modem.decode") {
         const box = document.getElementById("decode-box");
         box.textContent += (msg.data.text || "");
