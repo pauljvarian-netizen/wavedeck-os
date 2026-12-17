@@ -151,3 +151,144 @@ class RigDriver:
 
         self.state["timestamp"] = time.time()
         return self.state
+
+    def set_freq(self, freq_hz: int) -> bool:
+        min_hz = int(self.capabilities.get("freq_min_hz", 30000))
+        max_hz = int(self.capabilities.get("freq_max_hz", 75000000))
+        if not (min_hz <= freq_hz <= max_hz):
+            log.warning(f"Rejected out-of-range frequency: {freq_hz} Hz")
+            return False
+        if self.sim:
+            self.state["freq_hz"] = freq_hz
+            return True
+        tpl = self.write_cmds.get("set_freq_vfo_a")
+        if tpl and self.ser:
+            cmd = tpl.format(freq_hz=freq_hz)
+            self._trace("TX>", cmd)
+            self.ser.write(cmd.encode("ascii"))
+            self.state["freq_hz"] = freq_hz
+            return True
+        return False
+
+    def set_mode(self, mode_name: str) -> bool:
+        mode_upper = mode_name.upper()
+        code = self.modes_to_code.get(mode_upper)
+        if not code:
+            log.warning(f"Unsupported mode '{mode_name}' for {self.state['model']}")
+            return False
+        if self.sim:
+            self.state["mode"] = mode_upper
+            return True
+        tpl = self.write_cmds.get("set_mode_main")
+        if tpl and self.ser:
+            cmd = tpl.format(mode_code=code)
+            self._trace("TX>", cmd)
+            self.ser.write(cmd.encode("ascii"))
+            self.state["mode"] = mode_upper
+            return True
+        return False
+
+    def set_ptt(self, active: bool) -> bool:
+        cmd = self.write_cmds.get("ptt_on" if active else "ptt_off")
+        if not cmd:
+            return False
+        if self.sim:
+            self.state["tx"] = active
+            log.info(f"[SIM] PTT -> {'ON (KEYED)' if active else 'OFF (RX)'}")
+            return True
+        if self.ser:
+            self._trace("TX>", cmd)
+            self.ser.write(cmd.encode("ascii"))
+            self.state["tx"] = active
+            log.info(f"PTT -> {'ON (KEYED)' if active else 'OFF (RX)'}")
+            return True
+        return False
+
+class WaveDeckDaemon:
+    """Manages WebSocket clients, broadcasts rig state, and enforces PTT watchdogs."""
+
+    def __init__(self, driver: RigDriver, host: str = "127.0.0.1", port: int = 8765):
+        self.driver = driver
+        self.host = host
+        self.port = port
+        self.clients: Set[Any] = set()
+        self.tx_owner: Optional[Any] = None
+
+    async def broadcast(self, event_type: str, data: Dict[str, Any]) -> None:
+        if not self.clients:
+            return
+        msg = json.dumps({"event": event_type, "data": data})
+        await asyncio.gather(*(client.send(msg) for client in list(self.clients)), return_exceptions=True)
+
+    async def handle_client(self, ws: Any) -> None:
+        self.clients.add(ws)
+        peer = getattr(ws, "remote_address", "client")
+        log.info(f"UI/Plugin connected: {peer} (active clients: {len(self.clients)})")
+        await ws.send(json.dumps({"event": "rig.state", "data": self.driver.state}))
+        try:
+            async for raw_msg in ws:
+                try:
+                    msg = json.loads(raw_msg)
+                except json.JSONDecodeError:
+                    continue
+                cmd = msg.get("cmd", "").upper()
+                if cmd == "SET_FREQ" and "freq_hz" in msg:
+                    self.driver.set_freq(int(msg["freq_hz"]))
+                elif cmd == "SET_MODE" and "mode" in msg:
+                    self.driver.set_mode(str(msg["mode"]))
+                elif cmd == "PTT" and "tx" in msg:
+                    want_tx = bool(msg["tx"])
+                    if want_tx:
+                        await self.broadcast("rig.tx_pre", {"if_output": self.driver.state["if_output"]})
+                        self.tx_owner = ws
+                    else:
+                        self.tx_owner = None
+                    self.driver.set_ptt(want_tx)
+                elif cmd == "PING":
+                    await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
+        except websockets.exceptions.ConnectionClosed:
+            pass
+        finally:
+            self.clients.discard(ws)
+            log.info(f"Client disconnected: {peer} (active clients: {len(self.clients)})")
+            if self.driver.state.get("tx") and (self.tx_owner == ws or len(self.clients) == 0):
+                log.warning("WATCHDOG TRIGGERED: Transmitting client disconnected — forcing PTT OFF!")
+                self.driver.set_ptt(False)
+                self.tx_owner = None
+                await self.broadcast("rig.state", self.driver.state)
+
+    async def poll_loop(self) -> None:
+        while True:
+            state = self.driver.poll()
+            await self.broadcast("rig.state", state)
+            await asyncio.sleep(0.15)
+
+    async def run(self) -> None:
+        self.driver.connect()
+        log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
+        try:
+            async with websockets.serve(self.handle_client, self.host, self.port):
+                await self.poll_loop()
+        finally:
+            self.driver.close()
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="WaveDeck OS Core Radio Daemon")
+    parser.add_argument("--rig", default="rigs/ftdx10.yaml", help="Path to YAML rig profile")
+    parser.add_argument("--port", default=None, help="Override serial port (e.g. /dev/ttyUSB0)")
+    parser.add_argument("--sim", action="store_true", help="Run in hardware-free simulation mode")
+    parser.add_argument("--trace", default=None, help="Log raw CAT traffic to a diagnostic file")
+    parser.add_argument("--host", default="127.0.0.1", help="WebSocket bind host")
+    parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket bind port")
+    args = parser.parse_args()
+
+    trace_path = Path(args.trace) if args.trace else None
+    driver = RigDriver(Path(args.rig), port_override=args.port, sim=args.sim, trace_file=trace_path)
+    daemon = WaveDeckDaemon(driver, host=args.host, port=args.ws_port)
+    try:
+        asyncio.run(daemon.run())
+    except KeyboardInterrupt:
+        log.info("Shutting down WaveDeck OS daemon cleanly...")
+
+if __name__ == "__main__":
+    main()
