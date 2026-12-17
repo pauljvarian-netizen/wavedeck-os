@@ -113,13 +113,21 @@ async def run_plugin(ws_url: str, default_hz: float) -> None:
                     decoder.target_hz = float(ev.get("data", {}).get("hz", decoder.target_hz))
                     log.info(f"Updated CW RX offset -> {decoder.target_hz:.0f} Hz")
 
+async def run_forever(ws_url: str, default_hz: float) -> None:
+    while True:
+        try:
+            await run_plugin(ws_url, default_hz)
+        except Exception as e:
+            log.warning(f"Bus not ready ({e}), retrying in 1.5s...")
+            await asyncio.sleep(1.5)
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="WaveDeck OS Live CW Decoder Plugin")
     ap.add_argument("--ws", default="ws://127.0.0.1:8765", help="WaveDeck WebSocket bus URL")
     ap.add_argument("--hz", type=float, default=700.0, help="Initial CW audio pitch in Hz")
     args = ap.parse_args()
     try:
-        asyncio.run(run_plugin(args.ws, args.hz))
+        asyncio.run(run_forever(args.ws, args.hz))
     except KeyboardInterrupt:
         log.info("CW decoder plugin stopped.")
 

@@ -36,7 +36,7 @@ fi
 
 python3 core/wavedeckd.py --rig "$RIG_PROFILE" $EXTRA_ARGS &
 PIDS+=($!)
-sleep 1.2
+sleep 2.2
 
 python3 plugins/cw_decoder.py &
 PIDS+=($!)
