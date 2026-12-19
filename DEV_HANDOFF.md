@@ -1,14 +1,41 @@
-# WaveDeck OS — Session Handoff Snapshot
-* **Repo & Latest Tag:** `pauljvarian-netizen/wavedeck-os` (`v0.6.0-beta`, branch `main`)
-* **Station Hardware & OS:** Linux Mint, Yaesu FTdx10 (`/dev/ttyUSB0` @ 38400, `USB AUDIO  CODEC`), SDRplay RSP1B (`2.00 MSPS`, `if_output: false`)
-* **Architectural Design Principle (3-Tier Mode Strategy):**
-  1. **Tier 1 — Native Python/DSP Engines (Primary):** Zero legacy GUIs (`cw_decoder.py`, `ft8_decoder.py` [FT8/FT4/WSPR], `psk_rtty_decoder.py` [PSK31/RTTY], `tx_engine.py` [universal FT8 8-GFSK + Auto-Seq, CW, BPSK31, RTTY, JS8 TX]).
-  2. **Tier 2 — Headless / Hidden Background Bridges:** Zero legacy windows shown (`qlog_logger.py` UDP `9876`, `js8_spots.py` TCP `2442`, future `fldigi_bridge.py` XML-RPC `7362` for Olivia/Contestia/Thor).
-  3. **Tier 3 — External Companion Apps:** Connect strictly via WaveDeck's Hamlib `rigctld` TCP bridge (`127.0.0.1:4532`) (e.g., `Pat` + `VARA HF` Winlink).
-* **Completed Capabilities (`v0.6.0-beta`):**
-  * **Full Two-Way Automated FT8 Station (`plugins/tx_engine.py` + `plugins/ft8_decoder.py` + `ui/index.html`):** Verified on live RF (`AB5KM` QSO completed). Features 79-tone 8-GFSK synthesis (`/usr/bin/ft8code`), 15s UTC slot scheduling with 5-cycle Auto-CQ, WSJT-X dual-pane `Band Activity` + `Replies to My Call` console, Electric Cyan operator callsign badges, 4-step `Auto-Seq` (`CQ` -> `Report` -> `RR73` -> `Auto-Log to QLog`), and `Drive` ALC control.
-  * **Multi-Bar TX/RX Telemetry:** Dedicated `S-Meter (RX)`, `PO` (calibrated Watts), `ALC`, and `SWR` horizontal meters.
-  * **Unified Cross-Rig TX & RX Suite:** Shaped-audio CW (`700 Hz`), raised-cosine BPSK31, 45.45/170 RTTY, FT4, WSPR, JS8Call, mutually exclusive mode toggles, Auto-Rig Mode + Auto-DNR Off + band-aware Auto-QSY, per-digit VFO wheel/click tuning, and `scripts/test_decoders.py`.
-* **Next Planned Milestones:**
-  1. **Capture & Replace `docs/images/cockpit-preview.png`:** Screenshot the new `v0.6.0-beta` dual-pane Steampunk Brass / Modern Slate cockpit for the GitHub README.
-  2. **Tier 2 Headless Bridges:** Auto-minimize JS8Call on launch + optional headless `fldigi` XML-RPC bridge (`7362`) for Olivia/Contestia.
+WaveDeck OS — Developer & Release Handoff
+
+
+Project Overview
+
+• Project: WaveDeck OS — Browser-based amateur radio station cockpit for HF transceivers and SDR panadapters
+• Repository: https://github.com/pauljvarian-netizen/wavedeck-os
+• Current Release: v0.6.0-beta (tagged and live on main)
+• Primary Test Station: Linux Mint, Yaesu FTdx10 (USB CAT + Audio CODEC), SDRplay RSP1B (SoapySDR), QLog (UDP logging)
+
+Architecture & Current Features (v0.6.0-beta)
+
+• Headless Core Daemon (core/wavedeckd.py):
+	• WebSocket event bus (ws://127.0.0.1:8765) + HTTP UI server (http://127.0.0.1:8080)
+	• Cross-radio YAML rig profiles supporting ascii (Yaesu, Kenwood) and native binary civ_hex with BCD conversion (Icom, Xiegu)
+	• Sanitized default station config (N0CALL / EM63) and --sim hardware-free simulation mode
+• SDR & Audio Engines:
+	• core/sdr_engine.py: 60 FPS SoapySDR waterfall with FFT averaging, span/zoom controls, RF gain, noise floor, contrast/range, peak hold, passband overlay, and TX=RX lock toggle
+	• core/audio_engine.py: 48 kHz USB audio engine
+• Built-In Modes & Companion Bridges:
+	• Built-In: FT8, FT4, WSPR, CW, PSK31, RTTY with UDP QSO logging to QLog
+	• Companion Plugins (plugins/): JS8Call TCP/UDP bridge (plugins/js8_spots.py) with in-cockpit launch/TX controls
+• Browser Cockpit (ui/):
+	• ui/index.html (two-column widescreen layout stacking RF & audio waterfalls, 80m–6m band presets, themes, panel toggles) and ui/custom.html starter faceplate
+
+Community Launch Status
+
+• GitHub: v0.6.0-beta published with updated README.md, docs/ARCHITECTURE.md, docs/RIG_PROFILE_SPEC.md, and rig-profile issue template.
+• QRZ Forums: Launch announcement formatted with full-size cockpit screenshot and submitted to Amateur Radio News (pending moderator approval).
+• Facebook Amateur Radio Groups: Photo-post draft prepared (GitHub repository URL staged for the first comment to avoid reach suppression).
+• Reddit: Reviewed account requirements and new-account filters for r/amateurradio and r/RTLSDR.
+
+Next Priorities
+
+1. Outreach & Early Tester Support:
+	• Publish the Facebook group announcement and monitor QRZ Forums approval/comments.
+	• Triage incoming GitHub issues and community-submitted YAML rig profiles.
+2. Next Feature Milestones (Post-v0.6.0-beta):
+	• Expand cross-radio YAML profiles and validate community hardware reports.
+	• Evaluate additional companion digital modem bridges (e.g., VARA HF / Winlink / Olivia / SSTV).
+	• Continue UI/DSP refinements based on beta tester feedback.
