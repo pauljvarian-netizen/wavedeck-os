@@ -20,7 +20,9 @@
     .badge.warn-b { background: #d2992222; color: #e3b341; border: 1px solid #d29922; }
     .badge.tx { background: #da3633; color: #fff; }
     .vfo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 40px; font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+    .vfo { font-family: ui-monospace, monospace; font-size: 40px; font-weight: 700; letter-spacing: 2px; color: var(--accent); cursor: ns-resize; user-select: none; }
+    .vfo-digit { border-radius: 4px; padding: 0 1px; transition: background 0.1s; }
+    .vfo-digit:hover { background: #1f6feb44; color: #fff; }
     .vfo-b { font-family: ui-monospace, monospace; font-size: 20px; color: var(--muted); }
     .meter-wrap { background: #0d1117; border-radius: 6px; height: 10px; overflow: hidden; border: 1px solid #30363d; margin: 5px 0 12px; }
     .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
@@ -225,6 +227,11 @@
         <span id="aud-db-lbl">USB Audio: -60.0 dBFS</span>
       </span>
     </div>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:11px; color:var(--muted); margin:4px 0 6px; background:var(--sub); padding:5px 8px; border-radius:6px; border:1px solid var(--border);">
+      <label style="display:flex; align-items:center; gap:5px;">Floor <input id="aud-floor-slider" type="range" min="-115" max="-55" value="-88" style="width:85px;" oninput="updateAudLevels()"> <span id="aud-floor-val">-88 dB</span></label>
+      <label style="display:flex; align-items:center; gap:5px;">Contrast <input id="aud-range-slider" type="range" min="25" max="95" value="65" style="width:85px;" oninput="updateAudLevels()"> <span id="aud-range-val">65 dB</span></label>
+      <button id="aud-lock-btn" class="active" style="padding:3px 8px; font-size:11px; margin-left:auto;" onclick="audTxLock=!audTxLock; this.classList.toggle('active', audTxLock); this.textContent='TX=RX: '+(audTxLock?'LOCKED':'SPLIT');">TX=RX: LOCKED</button>
+    </div>
     <div class="meter-wrap" style="height:7px; margin:2px 0 8px;"><div id="aud-bar" class="meter-bar"></div></div>
     <canvas id="aud-spec" width="600" height="95"></canvas>
     <canvas id="aud-wf" width="600" height="140"></canvas>
@@ -377,7 +384,8 @@
     const sCtx = specCanvas.getContext("2d");
     const wCtx = wfCanvas.getContext("2d");
     const wfRow = wCtx.createImageData(1024, 1);
-    let txAudioHz = 1500, rxAudioHz = 1500, audMaxHz = 3515.625;
+    let txAudioHz = 1500, rxAudioHz = 1500, audMaxHz = 3515.625, audFloorDb = -88, audRangeDb = 65, audTxLock = true;
+    function updateAudLevels() { audFloorDb = Number(document.getElementById('aud-floor-slider').value); audRangeDb = Number(document.getElementById('aud-range-slider').value); document.getElementById('aud-floor-val').textContent = audFloorDb + ' dB'; document.getElementById('aud-range-val').textContent = audRangeDb + ' dB'; }
     const audSpec = document.getElementById("aud-spec");
     const audWf = document.getElementById("aud-wf");
     const asCtx = audSpec.getContext("2d");
@@ -408,7 +416,7 @@
         const idx = (x / 599) * (bins.length - 1);
         const i0 = Math.floor(idx), frac = idx - i0;
         const db = i0 < bins.length - 1 ? bins[i0] * (1 - frac) + bins[i0 + 1] * frac : bins[i0];
-        const norm = (db + 88) / 65;
+        const norm = (db - audFloorDb) / audRangeDb;
         const y = 93 - Math.max(0, Math.min(1, norm)) * 88;
         if (x === 0) asCtx.moveTo(x, y); else asCtx.lineTo(x, y);
 
@@ -458,6 +466,33 @@
     const ws = new WebSocket("ws://127.0.0.1:8765");
     ws.binaryType = "arraybuffer";
 
+    function renderInteractiveVfo(hz) {
+      const el = document.getElementById("vfo-display");
+      const s = String(Math.round(hz)).padStart(9, "0");
+      const weights =;
+      let html = "";
+      for (let i = 0; i < 9; i++) {
+        if (i === 0 && s[0] === "0") continue;
+        if (i === 3 || i === 6) html += ".";
+        html += `<span class="vfo-digit" data-step="${weights[i]}" title="Scroll to step ±${weights[i]} Hz • Click to enter frequency">${s[i]}</span>`;
+      }
+      el.innerHTML = html;
+    }
+    document.getElementById("vfo-display").addEventListener("wheel", e => {
+      const d = e.target.closest(".vfo-digit");
+      if (!d) return;
+      e.preventDefault();
+      const step = Number(d.dataset.step || 100);
+      stepFreq(e.deltaY < 0 ? step : -step);
+    }, { passive: false });
+    document.getElementById("vfo-display").addEventListener("click", () => {
+      const raw = prompt("Enter target frequency in MHz or Hz (e.g. 14.074 or 7032500):", (currentFreq / 1e6).toFixed(6));
+      if (!raw) return;
+      const val = Number(raw.trim());
+      if (!Number.isFinite(val) || val <= 0) return;
+      const hz = val < 1000 ? Math.round(val * 1e6) : Math.round(val);
+      sendCmd({ cmd: "SET_FREQ", freq_hz: hz });
+    });
     function formatFreq(hz) {
       const s = String(Math.round(hz)).padStart(9, "0");
       return `${Number(s.slice(0, 3))}.${s.slice(3, 6)}.${s.slice(6, 9)}`;
@@ -647,7 +682,7 @@
       if (fixedAnchor === null) fixedAnchor = currentFreq;
 
       document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
-      document.getElementById("vfo-display").textContent = formatFreq(d.freq_hz);
+      renderInteractiveVfo(d.freq_hz);
       document.querySelectorAll("#band-buttons button").forEach(b => {
         const mn = Number(b.dataset.min), mx = Number(b.dataset.max);
         b.classList.toggle("active", d.freq_hz >= mn && d.freq_hz <= mx);
@@ -754,6 +789,11 @@
         const rect = c.getBoundingClientRect();
         txAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
         document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+        if (audTxLock) {
+          rxAudioHz = txAudioHz;
+          document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
+          ws.send(JSON.stringify({ cmd: "PUBLISH", event: "modem.rx_offset", data: { hz: rxAudioHz } }));
+        }
       });
       c.addEventListener("contextmenu", e => {
         e.preventDefault();
@@ -761,6 +801,10 @@
         rxAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
         document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
         ws.send(JSON.stringify({ cmd: "PUBLISH", event: "modem.rx_offset", data: { hz: rxAudioHz } }));
+        if (audTxLock) {
+          txAudioHz = rxAudioHz;
+          document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+        }
       });
     });
     function applyTheme(t) {
