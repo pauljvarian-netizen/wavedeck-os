@@ -87,6 +87,7 @@ def synth_rtty(text: str, hz: float) -> np.ndarray:
 async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
     configure_pulse_sink()
     pcm = np.clip(samples * 32767.0, -32768, 32767).astype(np.int16).tobytes()
+    await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": True}}))
     await ws.send(json.dumps({"cmd": "PTT", "tx": True}))
     await asyncio.sleep(0.08)
     proc = await asyncio.create_subprocess_exec(
@@ -105,6 +106,8 @@ async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
     finally:
         await asyncio.sleep(0.05)
         await ws.send(json.dumps({"cmd": "PTT", "tx": False}))
+        await asyncio.sleep(0.25)
+        await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
 
 async def run_plugin(ws_url: str):
     tx_hz, abort_ev, tx_task = 1500.0, asyncio.Event(), None
@@ -139,6 +142,8 @@ async def run_plugin(ws_url: str):
                         finally:
                             await asyncio.sleep(0.1)
                             await ws.send(json.dumps({"cmd": "SET_MODE", "mode": "CW-U"}))
+                            await asyncio.sleep(0.35)
+                            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
                     tx_task = asyncio.create_task(cw_tx_seq())
                 elif mode in ("PSK31", "RTTY"):
                     if tx_task and not tx_task.done(): continue

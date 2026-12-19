@@ -101,7 +101,9 @@ async def run_plugin(ws_url: str, default_hz: float) -> None:
                 if not isinstance(raw, str):
                     continue
                 ev = json.loads(raw)
-                if ev.get('event') == 'rig.state': is_tx = bool((ev.get('data') or {}).get('tx', False))
+                if ev.get('event') == 'modem.tx_state':
+                    is_tx = bool((ev.get('data') or {}).get('tx', False))
+                    decoder.symbols = ''; decoder.tone_on = False; decoder.env_hist.clear()
                 if ev.get("event") == "modem.rx_offset":
                     decoder.target_hz = float(ev.get("data", {}).get("hz", decoder.target_hz))
                     log.info(f"Updated CW RX offset -> {decoder.target_hz:.0f} Hz")
