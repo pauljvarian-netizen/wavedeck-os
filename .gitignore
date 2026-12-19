@@ -1,10 +1,18 @@
+# Python environments & caches
+venv*/
+.venv/
 __pycache__/
 *.py[cod]
-.venv/
-venv/
-.env
-*.log
+*$py.class
+.pytest_cache/
+
+# Temporary audio / decoder files
+*.wav
+*.tmp
+/tmp/
+
+# OS & editor files
 .DS_Store
+Thumbs.db
 .vscode/
-!docs/
-venv-host/
+.idea/
