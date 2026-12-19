@@ -3,11 +3,42 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+echo "[WaveDeck OS] Running pre-flight cleanup..."
+
+# 1. Stop any lingering WaveDeck OS core processes or plugins
 pkill -f "core/wavedeckd.py" 2>/dev/null || true
-pkill -f "plugins/cw_decoder.py" 2>/dev/null || true
-pkill -f "plugins/ft8_decoder.py" 2>/dev/null || true
-pkill -f "plugins/js8_spots.py" 2>/dev/null || true
-sleep 0.3
+pkill -f "core/rigctl_bridge.py" 2>/dev/null || true
+pkill -f "plugins/.*\.py" 2>/dev/null || true
+
+# 2. Stop older FTDX10 Station Control, Nexus, and standalone rig daemons
+pkill -f "radio_hub.py" 2>/dev/null || true
+pkill -f "gui_hub.py" 2>/dev/null || true
+pkill -f "ftdx10.*station" 2>/dev/null || true
+pkill -fi "nexus" 2>/dev/null || true
+pkill -x "rigctld" 2>/dev/null || true
+pkill -x "flrig" 2>/dev/null || true
+
+# 3. Release WaveDeck OS & Hamlib TCP ports (8080 HTTP, 8765 WS, 4532 rigctld)
+if command -v fuser >/dev/null 2>&1; then
+  for PORT in 8080 8765 4532; do
+    if fuser "${PORT}/tcp" >/dev/null 2>&1; then
+      echo "[WaveDeck OS] Releasing TCP port ${PORT}..."
+      fuser -k "${PORT}/tcp" >/dev/null 2>&1 || true
+    fi
+  done
+
+  # 4. Release any process still holding the FTdx10 CAT serial port (skip in --sim mode)
+  if [[ "$*" != *"--sim"* ]]; then
+    for DEV in /dev/ttyUSB0 /dev/ftdx10_cat; do
+      if [[ -e "$DEV" ]] && fuser "$DEV" >/dev/null 2>&1; then
+        echo "[WaveDeck OS] Releasing serial device ${DEV}..."
+        fuser -k "$DEV" >/dev/null 2>&1 || true
+      fi
+    done
+  fi
+fi
+
+sleep 0.5
 
 RIG_PROFILE="${1:-rigs/ftdx10.yaml}"
 EXTRA_ARGS="${*:2}"
@@ -19,6 +50,9 @@ cleanup() {
   for pid in "${PIDS[@]}"; do
     kill "$pid" 2>/dev/null || true
   done
+  wait 2>/dev/null || true
+  pkill -f "plugins/.*\.py" 2>/dev/null || true
+  echo "[WaveDeck OS] Clean shutdown complete."
 }
 trap cleanup EXIT INT TERM
 
@@ -46,6 +80,10 @@ PIDS+=($!)
 
 python3 plugins/js8_spots.py &
 PIDS+=($!)
+
+# Uncomment once Milestone 1 is added:
+# python3 plugins/qlog_logger.py &
+# PIDS+=($!)
 
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   (sleep 0.5 && xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1) &
