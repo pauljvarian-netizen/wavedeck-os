@@ -469,7 +469,7 @@
     function renderInteractiveVfo(hz) {
       const el = document.getElementById("vfo-display");
       const s = String(Math.round(hz)).padStart(9, "0");
-      const weights =;
+      const weights = Array.of(100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1);
       let html = "";
       for (let i = 0; i < 9; i++) {
         if (i === 0 && s[0] === "0") continue;
