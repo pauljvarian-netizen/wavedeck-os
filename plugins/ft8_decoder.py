@@ -67,17 +67,18 @@ async def decode_cycle(tmp_dir: Path, mode: str, jt9_bin: str, wsprd_bin: str) -
 async def run_plugin(ws_url: str, jt9_bin: str):
     configure_pulse_source()
     wsprd_bin = shutil.which("wsprd") or "/usr/bin/wsprd"
-    dial_hz, active_mode = 14_074_000, "FT8"
+    dial_hz, active_mode, is_tx = 14_074_000, "FT8", False
     tmp_dir = Path(tempfile.mkdtemp(prefix="wavedeck_wsjt_"))
 
     async with websockets.connect(ws_url) as ws:
         log.info(f"Connected to {ws_url} — Native FT8 / FT4 / WSPR engine ready")
         async def bus_loop():
-            nonlocal dial_hz, active_mode
+            nonlocal dial_hz, active_mode, is_tx
             async for raw in ws:
                 if not isinstance(raw, str): continue
                 ev = json.loads(raw); en = ev.get("event", ""); ed = ev.get("data") or {}
                 if en == "rig.state": dial_hz = int(ed.get("freq_hz", dial_hz))
+                elif en == "modem.tx_state": is_tx = bool(ed.get("tx", False))
                 elif en == "modem.wsjt_mode":
                     active_mode = str(ed.get("mode", "FT8")).upper()
                     log.info(f"WSJT decoder mode -> {active_mode}")
@@ -87,6 +88,7 @@ async def run_plugin(ws_url: str, jt9_bin: str):
                 if active_mode == "OFF":
                     await asyncio.sleep(0.4); continue
                 cur = active_mode
+                if is_tx: await asyncio.sleep(0.5); continue
                 spots = await decode_cycle(tmp_dir, cur, jt9_bin, wsprd_bin)
                 if spots: log.info(f"[{cur}] Decoded {len(spots)} signals on {dial_hz/1e6:.3f} MHz")
                 for sp in spots:

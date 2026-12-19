@@ -25,7 +25,7 @@ def configure_pulse_sink():
     except Exception:
         pass
 
-def synth_ft8(text: str, base_hz: float = 1500.0) -> np.ndarray:
+def synth_ft8(text: str, base_hz: float = 1500.0, tx_gain: float = 0.12) -> np.ndarray:
     out = subprocess.check_output(["/usr/bin/ft8code", text.upper()], text=True, stderr=subprocess.DEVNULL)
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     tones_str = "".join(lines[-1].split())
@@ -40,13 +40,13 @@ def synth_ft8(text: str, base_hz: float = 1500.0) -> np.ndarray:
     gauss = np.exp(-0.5 * (t_k / 0.35) ** 2); gauss /= np.sum(gauss)
     freq_smooth = np.convolve(freq_seq, gauss, mode="same")
     phase = np.cumsum(2.0 * np.pi * freq_smooth / FS)
-    sig = 0.45 * np.sin(phase)
+    sig = tx_gain * np.sin(phase)
     ramp = int(FS * 0.015)
     win = 0.5 * (1.0 - np.cos(np.pi * np.arange(ramp) / ramp))
     sig[:ramp] *= win; sig[-ramp:] *= win[::-1]
     return sig.astype(np.float32)
 
-def synth_cw(text: str, hz: float = 700.0, wpm: int = 20) -> np.ndarray:
+def synth_cw(text: str, hz: float = 700.0, wpm: int = 20, tx_gain: float = 0.12) -> np.ndarray:
     dit = int(FS * (1.2 / wpm))
     ramp = int(FS * 0.005)
     win = 0.5 * (1.0 - np.cos(np.pi * np.arange(ramp) / max(1, ramp)))
@@ -67,7 +67,7 @@ def synth_cw(text: str, hz: float = 700.0, wpm: int = 20) -> np.ndarray:
         segs.append(np.zeros(dit * 2))
     segs.append(np.zeros(int(FS * 0.15)))
     e = np.concatenate(segs)
-    return (0.45 * e * np.sin(2.0 * np.pi * hz * np.arange(len(e)) / FS)).astype(np.float32)
+    return (tx_gain * e * np.sin(2.0 * np.pi * hz * np.arange(len(e)) / FS)).astype(np.float32)
 
 def synth_bpsk31(text: str, hz: float) -> np.ndarray:
     sps = int(FS / 31.25)  # 256 samples/symbol
@@ -80,7 +80,7 @@ def synth_bpsk31(text: str, hz: float) -> np.ndarray:
         else:
             segs.append(np.full(sps, phase))
     bb = np.concatenate(segs)
-    return (0.45 * bb * np.cos(2 * np.pi * hz * np.arange(len(bb)) / FS)).astype(np.float32)
+    return (tx_gain * bb * np.cos(2 * np.pi * hz * np.arange(len(bb)) / FS)).astype(np.float32)
 
 def synth_rtty(text: str, hz: float) -> np.ndarray:
     spb = int(round(FS / 45.45))  # 176 samples/bit
@@ -103,7 +103,7 @@ def synth_rtty(text: str, hz: float) -> np.ndarray:
             freqs.extend([hz + 85.0 if b else hz - 85.0] * spb)
     freqs.extend([hz + 85.0] * 800)
     ph = np.cumsum(2 * np.pi * np.array(freqs) / FS)
-    return (0.45 * np.sin(ph)).astype(np.float32)
+    return (tx_gain * np.sin(ph)).astype(np.float32)
 
 async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
     configure_pulse_sink()
@@ -139,6 +139,7 @@ async def run_plugin(ws_url: str):
             ev = json.loads(raw); en = ev.get("event", ""); ed = ev.get("data") or {}
             if en == "modem.tx_offset":
                 tx_hz = float(ed.get("hz", tx_hz))
+                gain = max(0.005, min(0.40, float(ed.get("gain", 0.12))))
             elif en == "modem.tx_abort":
                 abort_ev.set()
                 await ws.send(json.dumps({"cmd": "RIG_ACTION", "action": "cw_abort"}))
@@ -147,6 +148,7 @@ async def run_plugin(ws_url: str):
             elif en == "modem.tx":
                 mode = str(ed.get("mode", "CW")).upper()
                 text = str(ed.get("text", "")).strip()
+                gain = max(0.005, min(0.40, float(ed.get("gain", 0.12))))
                 hz = float(ed.get("hz", tx_hz))
                 if not text: continue
                 await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": f"\n[{mode} TX] {text}\n"}}))
@@ -155,11 +157,11 @@ async def run_plugin(ws_url: str):
                 elif mode == "CW":
                     if tx_task and not tx_task.done(): continue
                     abort_ev.clear()
-                    async def cw_tx_seq(msg_txt=text, tone_hz=hz):
+                    async def cw_tx_seq(msg_txt=text, tone_hz=hz, drv=gain):
                         await ws.send(json.dumps({"cmd": "SET_MODE", "mode": "DATA-U"}))
                         await asyncio.sleep(0.15)
                         try:
-                            await play_audio_tx(ws, synth_cw(msg_txt, tone_hz), abort_ev)
+                            await play_audio_tx(ws, synth_cw(msg_txt, tone_hz, 20, drv), abort_ev)
                         finally:
                             await asyncio.sleep(0.1)
                             await ws.send(json.dumps({"cmd": "SET_MODE", "mode": "CW-U"}))
@@ -169,23 +171,33 @@ async def run_plugin(ws_url: str):
                 elif mode == "FT8":
                     if tx_task and not tx_task.done(): continue
                     abort_ev.clear()
-                    async def ft8_tx_seq(msg_txt=text, tone_hz=hz):
-                        wav = synth_ft8(msg_txt, tone_hz)
-                        wait_s = 15.0 - (time.time() % 15.0)
-                        if wait_s < 0.3: wait_s += 15.0
-                        await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
-                            "data": {"protocol": "FT8", "text": f"[FT8] Armed for next UTC slot in {wait_s:.1f}s...\n"}}))
-                        try:
-                            await asyncio.wait_for(abort_ev.wait(), timeout=wait_s + 0.15)
-                            return
-                        except asyncio.TimeoutError:
-                            pass
-                        await play_audio_tx(ws, wav, abort_ev)
+                    cycles = int(ed.get("repeat", 5))
+                    async def ft8_tx_seq(msg_txt=text, tone_hz=hz, max_c=cycles, drv=gain):
+                        wav = synth_ft8(msg_txt, tone_hz, drv)
+                        for c in range(1, max_c + 1):
+                            wait_s = 15.0 - (time.time() % 15.0)
+                            if wait_s < 0.3: wait_s += 15.0
+                            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
+                                "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
+                            try:
+                                await asyncio.wait_for(abort_ev.wait(), timeout=wait_s + 0.15)
+                                return
+                            except asyncio.TimeoutError:
+                                pass
+                            await play_audio_tx(ws, wav, abort_ev)
+                            if abort_ev.is_set() or c == max_c:
+                                break
+                            # Wait through the opposite 15s RX slot before repeating
+                            try:
+                                await asyncio.wait_for(abort_ev.wait(), timeout=15.0)
+                                return
+                            except asyncio.TimeoutError:
+                                pass
                     tx_task = asyncio.create_task(ft8_tx_seq())
                 elif mode in ("PSK31", "RTTY"):
                     if tx_task and not tx_task.done(): continue
                     abort_ev.clear()
-                    wav = synth_bpsk31(text, hz) if mode == "PSK31" else synth_rtty(text, hz)
+                    wav = synth_bpsk31(text, hz, gain) if mode == "PSK31" else synth_rtty(text, hz, gain)
                     tx_task = asyncio.create_task(play_audio_tx(ws, wav, abort_ev))
 
 async def run_forever(ws_url: str):

@@ -42,6 +42,7 @@
     .rx-tag { color: #3fb950; font-family: ui-monospace, monospace; font-weight: 700; }
     .call-link { color: #58a6ff; font-weight: 700; text-decoration: underline dotted; cursor: pointer; }
     .call-link:hover { color: #79c0ff; background: #1f6feb33; border-radius: 3px; }
+    .my-call-tag { background: #00f5d428; color: #00f5d4; border: 1px solid #00f5d488; border-radius: 4px; padding: 0 4px; font-weight: 800; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
 </head>
@@ -91,6 +92,11 @@
       <span id="s-dbm">-127.0 dBm</span>
     </div>
     <div class="meter-wrap"><div id="s-bar" class="meter-bar"></div></div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:4px; font-size:11px; color:#8b949e;">
+      <div><div class="row"><span>PO</span><span id="po-val">0 W</span></div><div class="meter-wrap" style="height:6px;"><div id="po-bar" class="meter-bar" style="width:0%; height:100%; background:#3fb950;"></div></div></div>
+      <div><div class="row"><span>ALC</span><span id="alc-val">0</span></div><div class="meter-wrap" style="height:6px;"><div id="alc-bar" class="meter-bar" style="width:0%; height:100%; background:#d29922;"></div></div></div>
+      <div><div class="row"><span>SWR</span><span id="swr-val">1.0</span></div><div class="meter-wrap" style="height:6px;"><div id="swr-bar" class="meter-bar" style="width:0%; height:100%; background:#f85149;"></div></div></div>
+    </div>
     <div class="row">
       <div id="mode-buttons">
         <button onclick="setMode('LSB')">LSB</button>
@@ -149,12 +155,16 @@
         <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
         <button id="js8-tog" style="display:none;" onclick="toggleDecoderMode('JS8')">JS8Call: OFF</button>
       </span>
-      <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
+      <button onclick="document.getElementById('decode-box').textContent=''; document.getElementById('reply-box').innerHTML='<span style=\'color:#8b949e; font-size:11px;\'>[Replies to My Call / RX Freq]\n</span>'">Clear Text</button>
     </div>
-    <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:140px; max-height:220px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
+    <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:8px;">
+      <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#3fb950; white-space:pre-wrap;"></div>
+      <div id="reply-box" style="background:#080d14; border:1px solid #1f6feb88; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#ffe600; white-space:pre-wrap;"><span style="color:#8b949e; font-size:11px;">[Replies to My Call / RX Freq]
+</span></div>
+    </div>
     <div id="qlog-bar" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
       <strong style="color:var(--accent);">QLog:</strong>
-      <input id="qlog-call" type="text" placeholder="Click callsign..." style="width:95px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
+      <input id="qlog-call" type="text" placeholder="Click callsign..." style="width:110px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
       <select id="qlog-mode" style="padding:4px 6px; font-size:12px;">
         <option value="FT8">FT8</option><option value="FT4">FT4</option><option value="WSPR">WSPR</option>
         <option value="JS8">JS8</option>
@@ -179,6 +189,8 @@
       <button onclick="fillTxMacro('73')">73</button>
       <input id="js8-tx-input" type="text" placeholder="Select macro or type TX text..." style="flex:1; min-width:140px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 8px; font-family:ui-monospace, monospace; font-size:12px;" onkeydown="if(event.key==='Enter') sendUnifiedTx()">
       <button onclick="sendUnifiedTx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send TX</button>
+      <label title="Digital TX Audio Drive (adjust so FTdx10 ALC stays 0-2)" style="display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px;">Drive <input id="tx-drive" type="range" min="0.01" max="0.25" step="0.01" value="0.08" style="width:60px;" oninput="document.getElementById('tx-drv-lbl').textContent=Math.round(this.value*100)+'%'; localStorage.setItem('wavedeck_txdrive_v3', this.value);"><span id="tx-drv-lbl">8%</span></label>
+      <label title="Auto-advance FT8 QSO (CQ -> Report -> RR73 -> QLog)" style="display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px;"><input id="ft8-autoseq" type="checkbox" checked> Auto-Seq</label>
       <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
     </div>
   </div>
@@ -256,6 +268,7 @@
     let peakBins = new Float32Array(1024).fill(-150);
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
+    let myCallsOnly = false;
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
     const WATERING_HOLES = {
       CW:    { 80:3540000, 40:7040000, 30:10115000, 20:14040000, 17:18085000, 15:21040000, 12:24905000, 10:28040000, 6:50090000 },
@@ -388,7 +401,9 @@
       const inp = document.getElementById("js8-tx-input");
       const txt = inp.value.trim();
       if (!txt) return;
-      sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz}});
+      const rep = txt.toUpperCase().startsWith("CQ ") ? 5 : 1;
+      const drv = Number(document.getElementById('tx-drive')?.value || 0.12);
+      sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz, repeat: rep, gain: drv}});
       inp.value = "";
     }
     function selectCallForLog(call, proto) {
@@ -661,6 +676,7 @@
     ws.onopen = () => {
       const wsSel = document.getElementById("wsjt-sel");
       if (wsSel && spotsEnabled) { wsSel.value = "FT8"; wsSel.classList.add("active"); }
+      const dbx = document.getElementById("decode-box"); if (dbx && !dbx.textContent) dbx.textContent = "[WaveDeck Decoder Connected — Listening...]\n";
       const b = document.getElementById("conn-badge");
       b.textContent = "LIVE";
       b.classList.add("ok");
@@ -707,16 +723,55 @@
         const box = document.getElementById("decode-box");
         const line = document.createElement("span");
         const escaped = (msg.data.text || "").replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+        const myCallNow = (document.getElementById("my-call")?.value || "").trim().toUpperCase();
         line.innerHTML = escaped.replace(/\b([A-Z0-9]{1,3}[0-9][A-Z0-9]{1,4}(?:\/[A-Z0-9]+)?)\b/g, (m) => {
-          if (/^[A-R]{2}[0-9]{2}$/.test(m) || m === "FT8" || m === "JS8" || m === "PSK31") return m;
+          if (/^[A-R]{2}[0-9]{2}$/.test(m) || m === "FT8" || m === "FT4" || m === "WSPR" || m === "JS8" || m === "PSK31") return m;
+          if (myCallNow && m === myCallNow) return `<span class="my-call-tag">${m}</span>`;
           return `<span class="call-link" onclick="selectCallForLog('${m}', '${proto}')">${m}</span>`;
         });
+        const rawTxt = (msg.data.text || "").toUpperCase();
         const myCall = (document.getElementById("my-call")?.value || "").trim().toUpperCase();
-        if (myCall && (msg.data.text || "").toUpperCase().includes(myCall) && !(msg.data.text || "").includes("TX]")) {
+        const isOwnTx = rawTxt.includes("TX]") || rawTxt.includes("ARMED FOR");
+        const isMine = Boolean(myCall && rawTxt.includes(myCall) && !isOwnTx);
+        if (myCallsOnly && !isMine && !isOwnTx) return;
+        if (isMine) {
           line.style.background = "#2ea04333"; line.style.color = "#ffe600"; line.style.fontWeight = "700"; line.style.display = "block";
         }
         box.appendChild(line);
         box.scrollTop = box.scrollHeight;
+        if (isMine) {
+          const rbox = document.getElementById("reply-box");
+          rbox.appendChild(line.cloneNode(true));
+          rbox.scrollTop = rbox.scrollHeight;
+          const snrM = rawTxt.match(/([+-]?\d+)\s*DB/);
+          const snrStr = snrM ? (Number(snrM[1]) >= 0 ? "+" + Number(snrM[1]) : String(Number(snrM[1]))) : "-10";
+          const toks = rawTxt.replace(/^\[.*?\]\s*/, "").trim().split(/\s+/);
+          const caller = toks.find(t => /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{1,4}(?:\/[A-Z0-9]+)?$/.test(t) && t !== myCall && t !== 'RR73' && t !== '73');
+          if (caller) {
+            selectCallForLog(caller, proto);
+            document.getElementById("qlog-rst-s").value = snrStr;
+            const gridTok = toks.find(t => /^[A-R]{2}[0-9]{2}$/.test(t));
+            if (gridTok) document.getElementById("qlog-grid").value = gridTok;
+            sendCmd({cmd:"PUBLISH", event:"modem.tx_abort", data:{}});
+            if (proto === "FT8" && document.getElementById("ft8-autoseq")?.checked) {
+              const lastTok = toks[toks.length - 1] || "";
+              let nextMsg = "";
+              if (lastTok === "RR73" || lastTok === "73") { sendQlogEntry(); }
+              else if (lastTok.startsWith("R-") || lastTok.startsWith("R+")) {
+                document.getElementById("qlog-rst-r").value = lastTok.slice(1);
+                nextMsg = `${caller} ${myCall} RR73`;
+                setTimeout(() => sendQlogEntry(), 14500);
+              } else if (/^[+-]\d+$/.test(lastTok)) {
+                document.getElementById("qlog-rst-r").value = lastTok;
+                nextMsg = `${caller} ${myCall} R${snrStr}`;
+              } else { nextMsg = `${caller} ${myCall} ${snrStr}`; }
+              if (nextMsg) {
+                const drv = Number(document.getElementById("tx-drive")?.value || 0.08);
+                setTimeout(() => sendCmd({cmd:"PUBLISH", event:"modem.tx", data:{mode:"FT8", text:nextMsg, hz:txAudioHz, repeat:3, gain:drv}}), 450);
+              }
+            }
+          }
+        }
         return;
       }
       if (msg.event !== "rig.state") return;
@@ -753,15 +808,17 @@
       tx.textContent = d.tx ? "TX ON" : "RX";
       tx.className = d.tx ? "badge tx" : "badge";
 
-      if (d.tx) {
-        document.getElementById("meter-label").textContent = "TX Telemetry (Power / ALC / SWR)";
-        document.getElementById("s-dbm").textContent = `PO: ${d.po_raw} | ALC: ${d.alc_raw} | SWR: ${d.swr_raw}`;
-        document.getElementById("s-bar").style.width = `${Math.min(100, (d.alc_raw / 255) * 100)}%`;
-      } else {
-        document.getElementById("meter-label").textContent = "S-Meter (RX)";
-        document.getElementById("s-dbm").textContent = `${d.s_meter_dbm} dBm`;
-        document.getElementById("s-bar").style.width = `${Math.min(100, (d.s_meter_raw / 255) * 100)}%`;
-      }
+      document.getElementById("meter-label").textContent = d.tx ? "TX Active" : "S-Meter (RX)";
+      document.getElementById("s-dbm").textContent = d.tx ? "TRANSMITTING" : `${d.s_meter_dbm} dBm`;
+      document.getElementById("s-bar").style.width = d.tx ? "0%" : `${Math.min(100, Math.max(2, ((Number(d.s_meter_dbm) + 127) / 94) * 100))}%`;
+      const poW = (d.tx && d.po_raw > 0) ? Math.round(Math.pow(d.po_raw / 255, 0.65) * 105) : 0;
+      const swrNum = (d.tx && d.swr_raw > 0) ? (1.0 + Math.pow(d.swr_raw / 255, 1.5) * 4.0).toFixed(1) : "1.0";
+      document.getElementById("po-val").textContent = `${poW} W`;
+      document.getElementById("po-bar").style.width = `${Math.min(100, poW)}%`;
+      document.getElementById("alc-val").textContent = d.tx ? String(d.alc_raw) : "0";
+      document.getElementById("alc-bar").style.width = d.tx ? `${Math.min(100, (d.alc_raw / 255) * 100)}%` : "0%";
+      document.getElementById("swr-val").textContent = swrNum;
+      document.getElementById("swr-bar").style.width = d.tx ? `${Math.min(100, (d.swr_raw / 255) * 100)}%` : "0%";
 
       if (document.activeElement.id !== "pwr-slider") {
         document.getElementById("pwr-slider").value = d.rf_power;
@@ -867,6 +924,7 @@
       if (el) el.style.display = show ? "" : "none";
     }
     const sc = localStorage.getItem("wavedeck_mycall"); if (sc) document.getElementById("my-call").value = sc;
+    const sd = localStorage.getItem("wavedeck_txdrive_v3"); if (sd) { document.getElementById("tx-drive").value = sd; document.getElementById("tx-drv-lbl").textContent = Math.round(sd*100)+"%"; }
     const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) document.getElementById("my-grid").value = sg;
     const savedTheme = localStorage.getItem("wavedeck_theme");
     if (savedTheme) {
