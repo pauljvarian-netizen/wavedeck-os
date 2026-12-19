@@ -1,18 +1,17 @@
 # WaveDeck OS — Session Handoff Snapshot
-* **Repo & Latest Tag:** `pauljvarian-netizen/wavedeck-os` (`v0.3.0`, branch `main`)
+* **Repo & Latest Tag:** `pauljvarian-netizen/wavedeck-os` (`v0.3.2`, branch `main`)
 * **Station Hardware & OS:** Linux Mint, Yaesu FTdx10 (`/dev/ttyUSB0` @ 38400, `USB AUDIO  CODEC`), SDRplay RSP1B (`2.00 MSPS`, `if_output: false`)
-* **Core Services (`scripts/start.sh`):**
-  * Hardened pre-flight cleanup (terminates lingering hubs/Nexus/daemons, clears ports `8080`/`8765`/`4532` and serial locks) + clean exit trap.
-  * `core/wavedeckd.py` — HTTP UI (`http://127.0.0.1:8080`), WebSocket Event Bus (`ws://127.0.0.1:8765`), Hamlib `rigctld` bridge (`127.0.0.1:4532`).
-  * `core/sdr_engine.py` (SoapySDR FFT) & `core/audio_engine.py` (`0–3500 Hz` `AUD0` sub-waterfall).
-* **Plugins (`/plugins`):**
-  * `cw_decoder.py` — 4 ms (250 Hz) Goertzel envelope + adaptive WPM Morse decoder (`pulse` shared audio).
-  * `ft8_decoder.py` — Embedded headless FT8 decoder via `/usr/bin/jt9` (`pulse` shared audio).
-  * `psk_rtty_decoder.py` — Native BPSK31 (Squaring AFC + Early-Late timing) & RTTY 45.45/170 (ATC) decoder (`pulse` shared audio).
-  * `js8_spots.py` — JS8Call companion bridge (TCP `2442` RX/TX + launch).
-  * `qlog_logger.py` — QLog ADIF 3.1.4 UDP bridge (`127.0.0.1:9876`) with click-to-log callsign bar in `ui/index.html`.
-* **Testing (`scripts/test_decoders.py`):** Deterministic synthetic signal generator & loopback test for CW, BPSK31, and RTTY (`--noise`, `--offset`).
+* **Architectural Design Principle (3-Tier Mode Strategy):**
+  1. **Tier 1 — Native Python/DSP Engines (Primary):** Zero legacy GUIs (`cw_decoder.py`, `ft8_decoder.py` [FT8/FT4/WSPR], `psk_rtty_decoder.py` [PSK31/RTTY], future `sstv_decoder.py`).
+  2. **Tier 2 — Headless / Hidden Background Bridges:** Zero legacy windows shown (`qlog_logger.py` UDP `9876`, `js8_spots.py` TCP `2442`, future `fldigi_bridge.py` XML-RPC `7362` for Olivia/Contestia/Thor).
+  3. **Tier 3 — External Companion Apps:** Connect strictly via WaveDeck's Hamlib `rigctld` TCP bridge (`127.0.0.1:4532`) (e.g., `Pat` + `VARA HF` Winlink).
+* **Core Services & Cockpit QoL (`ui/index.html`, `scripts/start.sh`):**
+  * Pre-flight conflict killer + exit trap (`scripts/start.sh`).
+  * Mutually exclusive active decoder selector (`FT8`, `FT4`, `WSPR`, `CW`, `PSK31`, `RTTY`, `JS8Call`).
+  * **Auto-Rig Mode Sync** (`CW-U` @ `700 Hz` for CW; `DATA-U` + Auto-DNR Off for digital) + optional band-aware **Auto-QSY** to mode watering holes.
+  * **Click-to-Log QLog Bar** (`plugins/qlog_logger.py` -> ADIF 3.1.4 UDP `127.0.0.1:9876`).
+  * **Synthetic Loopback Test Suite (`scripts/test_decoders.py`):** Offline DSP verification (`--noise`, `--offset`).
 * **Next Planned Milestones:**
-  1. **QoL Auto-Rig Mode & Passband Sync:** Automatically switch transceiver mode (`CW-U` @ `700 Hz` for CW; `DATA-U` for FT8/JS8/PSK31/RTTY) when toggling decoders, with a manual override toggle.
-  2. **Unified Click-to-Respond TX Engine:** Mode-aware TX reply strip (CAT `KY` CW keying, BPSK31/RTTY audio modulation + PTT).
+  1. **Phase C — Unified Click-to-Respond TX (Tier 1 Native):** Unified TX Reply Strip in `ui/index.html` + FTdx10 CAT `KY` CW keying + native BPSK31/RTTY audio TX + native `ft8code` FT8/FT4 TX.
+  2. **Tier 2 Headless Bridges:** Auto-minimize JS8Call on launch + optional headless `fldigi` XML-RPC bridge for Olivia/Contestia.
   3. Refresh `docs/images/cockpit-preview.png` for the 2-column themeable UI.
