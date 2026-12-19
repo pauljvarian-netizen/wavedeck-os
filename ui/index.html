@@ -26,7 +26,7 @@
     .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
     button, select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
     button:hover, select:hover { border-color: var(--accent); }
-    button.active { background: #1f6feb; border-color: var(--accent); }
+    button.active, select.active { background: #1f6feb; border-color: var(--accent); color: #fff; }
     .ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-top: 10px; background: var(--sub); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; }
     .ctrl-item { display: flex; flex-direction: column; gap: 4px; }
     .ctrl-item label { display: flex; justify-content: space-between; color: var(--muted); }
@@ -142,7 +142,7 @@
     <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="toggleDecoderMode('CW')">CW Decoder: OFF</button>
-        <button id="sp-tog" class="active" onclick="toggleDecoderMode('FT8')">Native FT8: ON</button>
+        <select id="wsjt-sel" class="active" onchange="toggleDecoderMode(this.value)"><option value="FT8" selected>FT8: ON</option><option value="FT4">FT4: ON</option><option value="WSPR">WSPR: ON</option><option value="OFF">WSJT: OFF</option></select>
         <select id="psk-rtty-sel" onchange="toggleDecoderMode(this.value)"><option value="OFF">PSK/RTTY: OFF</option><option value="PSK31">PSK31: ON</option><option value="RTTY">RTTY: ON</option></select>
         <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
         <button id="js8-tog" style="display:none;" onclick="toggleDecoderMode('JS8')">JS8Call: OFF</button>
@@ -154,7 +154,7 @@
       <strong style="color:var(--accent);">QLog:</strong>
       <input id="qlog-call" type="text" placeholder="Click callsign..." style="width:95px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
       <select id="qlog-mode" style="padding:4px 6px; font-size:12px;">
-        <option value="FT8">FT8</option>
+        <option value="FT8">FT8</option><option value="FT4">FT4</option><option value="WSPR">WSPR</option>
         <option value="JS8">JS8</option>
         <option value="CW">CW</option>
         <option value="PSK31">PSK31</option>
@@ -244,6 +244,8 @@
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
     const WATERING_HOLES = {
       CW:    { 80:3540000, 40:7040000, 30:10115000, 20:14040000, 17:18085000, 15:21040000, 12:24905000, 10:28040000, 6:50090000 },
+      FT4:   { 80:3575500, 40:7047500, 30:10140000, 20:14080000, 17:18104000, 15:21140000, 12:24919000, 10:28180000, 6:50318000 },
+      WSPR:  { 80:3568600, 40:7038600, 30:10138700, 20:14095600, 17:18104600, 15:21094600, 12:24924600, 10:28124600, 6:50293000 },
       FT8:   { 80:3573000, 40:7074000, 30:10136000, 20:14074000, 17:18100000, 15:21074000, 12:24915000, 10:28074000, 6:50313000 },
       JS8:   { 80:3578000, 40:7078000, 30:10130000, 20:14078000, 17:18104000, 15:21078000, 12:24922000, 10:28078000, 6:50318000 },
       PSK31: { 80:3580000, 40:7070000, 30:10142000, 20:14070000, 17:18100000, 15:21070000, 12:24920000, 10:28120000, 6:50290000 },
@@ -278,24 +280,24 @@
     }
     function toggleDecoderMode(mode) {
       if (mode === "CW") cwEnabled = !cwEnabled;
-      else if (mode === "FT8") spotsEnabled = !spotsEnabled;
+      else if (mode === "FT8" || mode === "FT4" || mode === "WSPR") { spotsEnabled = true; sendCmd({cmd:"PUBLISH", event:"modem.wsjt_mode", data:{mode}}); } else if (mode === "OFF") { spotsEnabled = false; sendCmd({cmd:"PUBLISH", event:"modem.wsjt_mode", data:{mode:"OFF"}}); }
       else if (mode === "JS8") {
         if (!js8Connected) { sendCmd({cmd: "PUBLISH", event: "js8.launch", data: {}}); js8Enabled = true; }
         else { js8Enabled = !js8Enabled; }
       }
 
       // Enforce mutual exclusivity when enabling a mode
-      if (mode === "CW" && cwEnabled) {
+      if (mode === "CW" && cwEnabled) { sendCmd({cmd:"PUBLISH", event:"modem.wsjt_mode", data:{mode:"OFF"}});
         spotsEnabled = false; js8Enabled = false;
         document.getElementById("psk-rtty-sel").value = "OFF";
         sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
         syncRigForDecoder("CW-U", 700, "CW");
-      } else if (mode === "FT8" && spotsEnabled) {
+      } else if ((mode === "FT8" || mode === "FT4" || mode === "WSPR") && spotsEnabled) {
         cwEnabled = false; js8Enabled = false;
         document.getElementById("psk-rtty-sel").value = "OFF";
         sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
         syncRigForDecoder("DATA-U", null, mode);
-      } else if ((mode === "PSK31" || mode === "RTTY") && mode !== "OFF") {
+      } else if ((mode === "PSK31" || mode === "RTTY") && mode !== "OFF") { sendCmd({cmd:"PUBLISH", event:"modem.wsjt_mode", data:{mode:"OFF"}});
         cwEnabled = false; spotsEnabled = false; js8Enabled = false;
         sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode}});
         syncRigForDecoder("DATA-U", null, mode);
@@ -304,7 +306,7 @@
         box.scrollTop = box.scrollHeight;
       } else if (mode === "OFF") {
         sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
-      } else if (mode === "JS8" && js8Enabled) {
+      } else if (mode === "JS8" && js8Enabled) { sendCmd({cmd:"PUBLISH", event:"modem.wsjt_mode", data:{mode:"OFF"}});
         cwEnabled = false; spotsEnabled = false;
         document.getElementById("psk-rtty-sel").value = "OFF";
         sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
@@ -316,9 +318,7 @@
       cwBtn.classList.toggle("active", cwEnabled);
       cwBtn.textContent = "CW Decoder: " + (cwEnabled ? "ON" : "OFF");
 
-      const spBtn = document.getElementById("sp-tog");
-      spBtn.classList.toggle("active", spotsEnabled);
-      spBtn.textContent = "Native FT8: " + (spotsEnabled ? "ON" : "OFF");
+      const wsSel = document.getElementById("wsjt-sel"); wsSel.classList.toggle("active", spotsEnabled); if (!spotsEnabled) wsSel.value = "OFF";
 
       const jsBtn = document.getElementById("js8-tog");
       jsBtn.classList.toggle("active", js8Enabled);
@@ -347,7 +347,7 @@
       document.getElementById("qlog-call").value = call;
       const modeSel = document.getElementById("qlog-mode");
       if ([...modeSel.options].some(o => o.value === proto)) modeSel.value = proto;
-      const isReport = (proto === "FT8" || proto === "JS8");
+      const isReport = (proto === "FT8" || proto === "FT4" || proto === "WSPR" || proto === "JS8");
       document.getElementById("qlog-rst-s").value = isReport ? "-10" : "599";
       document.getElementById("qlog-rst-r").value = isReport ? "-10" : "599";
       const match = rfSpots.find(s => s.call === call);
@@ -583,6 +583,8 @@
     }
 
     ws.onopen = () => {
+      const wsSel = document.getElementById("wsjt-sel");
+      if (wsSel && spotsEnabled) { wsSel.value = "FT8"; wsSel.classList.add("active"); }
       const b = document.getElementById("conn-badge");
       b.textContent = "LIVE";
       b.classList.add("ok");
@@ -624,7 +626,7 @@
       if (msg.event === "modem.decode") {
         const proto = msg.data.protocol || "FT8";
         if (proto === "CW" && !cwEnabled) return;
-        if (proto === "FT8" && !spotsEnabled) return;
+        if ((proto === "FT8" || proto === "FT4" || proto === "WSPR") && !spotsEnabled) return;
         if (proto === "JS8" && !js8Enabled) return;
         const box = document.getElementById("decode-box");
         const line = document.createElement("span");
