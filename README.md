@@ -55,3 +55,6 @@ Own an **Icom IC-7300**, **Kenwood TS-890S**, **Elecraft K4**, **Xiegu G90**, or
 
 ## License
 MIT License — Free to use, modify, and extend.
+
+### QLog UDP Logging (`plugins/qlog_logger.py`)
+- Click any decoded callsign in the Digital Decoders console to populate the QLog bar and send ADIF 3.1.4 records via UDP to QLog's default FLDigi ADIF port (`127.0.0.1:9876`).

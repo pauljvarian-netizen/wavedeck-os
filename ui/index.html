@@ -38,6 +38,8 @@
     #aud-wf { height: 125px; border-radius: 0 0 8px 8px; }
     .tx-tag { color: #f85149; font-family: ui-monospace, monospace; font-weight: 700; }
     .rx-tag { color: #3fb950; font-family: ui-monospace, monospace; font-weight: 700; }
+    .call-link { color: #58a6ff; font-weight: 700; text-decoration: underline dotted; cursor: pointer; }
+    .call-link:hover { color: #79c0ff; background: #1f6feb33; border-radius: 3px; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
 </head>
@@ -145,6 +147,23 @@
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
     <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:10px; min-height:140px; max-height:220px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:14px; color:#3fb950; white-space:pre-wrap;"></div>
+    <div id="qlog-bar" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
+      <strong style="color:var(--accent);">QLog:</strong>
+      <input id="qlog-call" type="text" placeholder="Click callsign..." style="width:95px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
+      <select id="qlog-mode" style="padding:4px 6px; font-size:12px;">
+        <option value="FT8">FT8</option>
+        <option value="JS8">JS8</option>
+        <option value="CW">CW</option>
+        <option value="PSK31">PSK31</option>
+        <option value="RTTY">RTTY</option>
+        <option value="SSB">SSB</option>
+      </select>
+      <input id="qlog-rst-s" type="text" value="-10" title="RST Sent" style="width:42px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace;">
+      <input id="qlog-rst-r" type="text" value="-10" title="RST Rcvd" style="width:42px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace;">
+      <input id="qlog-grid" type="text" placeholder="Grid" maxlength="6" style="width:54px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
+      <button onclick="sendQlogEntry()" style="background:#238636; color:#fff; border-color:#2ea043;">Log to QLog</button>
+      <span id="qlog-status" style="color:#3fb950; font-size:11px; margin-left:auto;"></span>
+    </div>
     <div id="js8-tx-row" style="display:none; gap:8px; margin-top:8px;">
       <input id="js8-tx-input" type="text" placeholder="Type JS8Call message (e.g. @HB HEARTBEAT EM64 or K4ABC SNR?)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 10px; font-family:ui-monospace, monospace; font-size:13px;" onkeydown="if(event.key==='Enter') sendJs8Tx()">
       <button onclick="sendJs8Tx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send JS8 TX</button>
@@ -234,6 +253,34 @@
       if (!txt) return;
       sendCmd({cmd: "PUBLISH", event: "js8.tx", data: {text: txt}});
       inp.value = "";
+    }
+    function selectCallForLog(call, proto) {
+      document.getElementById("qlog-call").value = call;
+      const modeSel = document.getElementById("qlog-mode");
+      if ([...modeSel.options].some(o => o.value === proto)) modeSel.value = proto;
+      const isReport = (proto === "FT8" || proto === "JS8");
+      document.getElementById("qlog-rst-s").value = isReport ? "-10" : "599";
+      document.getElementById("qlog-rst-r").value = isReport ? "-10" : "599";
+      const match = rfSpots.find(s => s.call === call);
+      const gridMatch = match && (match.text || "").match(/\b([A-R]{2}[0-9]{2})\b/);
+      document.getElementById("qlog-grid").value = gridMatch ? gridMatch[1] : "";
+    }
+    function sendQlogEntry() {
+      const call = document.getElementById("qlog-call").value.trim().toUpperCase();
+      if (!call) return;
+      sendCmd({
+        cmd: "PUBLISH",
+        event: "qlog.log",
+        data: {
+          call,
+          freq_hz: currentFreq,
+          mode: document.getElementById("qlog-mode").value,
+          rst_sent: document.getElementById("qlog-rst-s").value.trim(),
+          rst_rcvd: document.getElementById("qlog-rst-r").value.trim(),
+          grid: document.getElementById("qlog-grid").value.trim().toUpperCase(),
+        }
+      });
+      document.getElementById("qlog-call").value = "";
     }
 
     const specCanvas = document.getElementById("spec-canvas");
@@ -479,12 +526,25 @@
         rfSpots.push(sp);
         return;
       }
+      if (msg.event === "qlog.logged") {
+        const st = document.getElementById("qlog-status");
+        st.textContent = `✓ Logged ${msg.data.call}`;
+        setTimeout(() => { if (st.textContent.includes(msg.data.call)) st.textContent = ""; }, 4000);
+        return;
+      }
       if (msg.event === "modem.decode") {
-        if (msg.data.protocol === "CW" && !cwEnabled) return;
-        if (msg.data.protocol === "FT8" && !spotsEnabled) return;
-        if (msg.data.protocol === "JS8" && !js8Enabled) return;
+        const proto = msg.data.protocol || "FT8";
+        if (proto === "CW" && !cwEnabled) return;
+        if (proto === "FT8" && !spotsEnabled) return;
+        if (proto === "JS8" && !js8Enabled) return;
         const box = document.getElementById("decode-box");
-        box.textContent += (msg.data.text || "");
+        const line = document.createElement("span");
+        const escaped = (msg.data.text || "").replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+        line.innerHTML = escaped.replace(/\b([A-Z0-9]{1,3}[0-9][A-Z0-9]{1,4}(?:\/[A-Z0-9]+)?)\b/g, (m) => {
+          if (/^[A-R]{2}[0-9]{2}$/.test(m) || m === "FT8" || m === "JS8" || m === "PSK31") return m;
+          return `<span class="call-link" onclick="selectCallForLog('${m}', '${proto}')">${m}</span>`;
+        });
+        box.appendChild(line);
         box.scrollTop = box.scrollHeight;
         return;
       }

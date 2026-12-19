@@ -19,14 +19,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [ft8_decoder] %(mess
 log = logging.getLogger("ft8_decoder")
 
 def find_rig_alsa_device(match_str: str = "USB AUDIO  CODEC") -> str:
+    # Prefer shared PulseAudio/PipeWire capture so audio_engine, ft8, cw, and psk/rtty never lock plughw
     try:
-        out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
-        target = " ".join(match_str.lower().split())
-        for line in out.splitlines():
-            if line.startswith("card ") and target in " ".join(line.lower().split()):
-                m = re.match(r"^card (\d+):.*device (\d+):", line)
-                if m:
-                    return f"plughw:{m.group(1)},{m.group(2)}"
+        src_out = subprocess.check_output(["pactl", "list", "short", "sources"], text=True, stderr=subprocess.DEVNULL)
+        for line in src_out.splitlines():
+            if "usb-Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line:
+                if ".monitor" not in line:
+                    src_name = line.split()[1]
+                    subprocess.run(["pactl", "set-default-source", src_name], stderr=subprocess.DEVNULL)
+                    return "pulse"
     except Exception:
         pass
     return "default"
