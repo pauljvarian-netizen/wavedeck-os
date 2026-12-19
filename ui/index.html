@@ -181,8 +181,8 @@
     </div>
     <div id="js8-tx-row" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
       <strong style="color:#f85149;">TX:</strong>
-      <input id="my-call" type="text" value="AB2ED" title="Your Callsign" onchange="localStorage.setItem('wavedeck_mycall', this.value.toUpperCase())" style="width:68px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
-      <input id="my-grid" type="text" value="EM63" maxlength="6" title="Your Maidenhead Grid" onchange="localStorage.setItem('wavedeck_mygrid', this.value.toUpperCase())" style="width:52px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
+      <input id="my-call" type="text" value="N0CALL" title="Your Callsign" onchange="localStorage.setItem('wavedeck_mycall', this.value.toUpperCase())" style="width:68px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
+      <input id="my-grid" type="text" value="FN31" maxlength="6" title="Your Maidenhead Grid" onchange="localStorage.setItem('wavedeck_mygrid', this.value.toUpperCase())" style="width:52px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
       <button onclick="fillTxMacro('CQ')">CQ</button>
       <button onclick="fillTxMacro('REPLY')">Reply</button>
       <button onclick="fillTxMacro('RPT')">599</button>
@@ -379,8 +379,8 @@
       return currentMode.startsWith("CW") ? "CW" : "FT8";
     }
     function fillTxMacro(kind) {
-      const my = (document.getElementById("my-call").value || "AB2ED").trim().toUpperCase();
-      const grid = (document.getElementById("my-grid").value || "EM63").trim().toUpperCase().slice(0, 4);
+      const my = (document.getElementById("my-call").value || "N0CALL").trim().toUpperCase();
+      const grid = (document.getElementById("my-grid").value || "FN31").trim().toUpperCase().slice(0, 4);
       const dx = (document.getElementById("qlog-call").value || "DX").trim().toUpperCase();
       const proto = activeTxProtocol();
       const inp = document.getElementById("js8-tx-input");
