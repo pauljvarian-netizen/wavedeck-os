@@ -141,6 +141,7 @@
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
         <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
+        <select id="psk-rtty-sel" onchange="setPskRttyMode(this.value)"><option value="OFF">PSK/RTTY: OFF</option><option value="PSK31">PSK31: ON</option><option value="RTTY">RTTY: ON</option></select>
         <button id="js8-launch" onclick="sendCmd({cmd:'PUBLISH', event:'js8.launch', data:{}})" title="Launch external JS8Call companion app">Launch JS8Call</button>
         <button id="js8-tog" class="active" style="display:none;" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF'); document.getElementById('js8-tx-row').style.display=(js8Connected && js8Enabled)?'flex':'none'">JS8Call: ON</button>
       </span>
@@ -239,6 +240,15 @@
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
+    function setPskRttyMode(mode) {
+      document.getElementById("psk-rtty-sel").style.borderColor = mode === "OFF" ? "" : "#3fb950";
+      sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode}});
+      if (mode !== "OFF") {
+        const box = document.getElementById("decode-box");
+        box.appendChild(document.createTextNode("\n[" + mode + " @ " + rxAudioHz + " Hz — Right-click Audio Waterfall to tune]\n"));
+        box.scrollTop = box.scrollHeight;
+      }
+    }
     function setBand(hz) {
       sendCmd({cmd: "SET_FREQ", freq_hz: hz});
     }

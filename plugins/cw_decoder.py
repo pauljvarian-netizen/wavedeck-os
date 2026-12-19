@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-"""WaveDeck OS Plugin — Live CW (Morse) Decoder on AUD0 Audio Waterfall Stream"""
-
-import argparse
-import asyncio
-import json
-import logging
-import struct
-import time
-from typing import Dict, Optional
-
+"""WaveDeck OS Plugin — High-Resolution Goertzel CW (Morse) Decoder"""
+import argparse, asyncio, json, logging, subprocess
 import numpy as np
 import websockets
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [cw_decoder] %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("cw_decoder")
+SAMPLE_RATE = 8000
 
-AUDIO_MAGIC = 0x41554430
-
-MORSE_TABLE: Dict[str, str] = {
+MORSE_TABLE = {
     ".-": "A", "-...": "B", "-.-.": "C", "-..": "D", ".": "E", "..-.": "F",
     "--.": "G", "....": "H", "..": "I", ".---": "J", "-.-": "K", ".-..": "L",
     "--": "M", "-.": "N", "---": "O", ".--.": "P", "--.-": "Q", ".-.": "R",
@@ -25,111 +16,125 @@ MORSE_TABLE: Dict[str, str] = {
     "-.--": "Y", "--..": "Z", "-----": "0", ".----": "1", "..---": "2",
     "...--": "3", "....-": "4", ".....": "5", "-....": "6", "--...": "7",
     "---..": "8", "----.": "9", ".-.-.-": ".", "--..--": ",", "..--..": "?",
-    "-..-.": "/", "-...-": "=", ".-.-.": "+", "...-.-": "<SK>",
+    "-..-.": "/", "-...-": "=", ".-.-.": "+", "...-.-": "<SK>", "-...-.-": "<BK>",
 }
 
-class CWDecoder:
+class GoertzelCWDecoder:
+    """4 ms (250 Hz) sample-accurate Goertzel envelope + adaptive WPM Morse decoder."""
     def __init__(self, target_hz: float = 700.0):
         self.target_hz = target_hz
-        self.noise_floor = -75.0
-        self.peak_level = -55.0
+        self.env_hist = []
         self.tone_on = False
-        self.last_edge = time.monotonic()
-        self.dit_sec = 0.065  # ~18 WPM initial estimate
+        self.sim_time = 0.0
+        self.last_edge = 0.0
+        self.dit_sec = 0.060
         self.symbols = ""
         self.char_flushed = True
         self.word_flushed = True
 
-    def process_bins(self, max_hz: float, bins: np.ndarray) -> Optional[str]:
-        now = time.monotonic()
-        idx = int(round((self.target_hz / max_hz) * (len(bins) - 1)))
-        idx = max(1, min(len(bins) - 2, idx))
-        sig_db = float(np.max(bins[idx - 1 : idx + 2]))
+    def process_block(self, samples: np.ndarray) -> str:
+        step = 32
+        dt = step / SAMPLE_RATE
+        out = []
+        t_vec = np.arange(step, dtype=np.float64) / SAMPLE_RATE
+        kernel = np.exp(-2j * np.pi * self.target_hz * t_vec)
 
-        # Adaptive envelope tracking
-        if sig_db < self.noise_floor:
-            self.noise_floor = 0.9 * self.noise_floor + 0.1 * sig_db
-        else:
-            self.noise_floor = 0.995 * self.noise_floor + 0.005 * sig_db
+        for i in range(0, len(samples) - step + 1, step):
+            self.sim_time += dt
+            mag = float(abs(np.dot(samples[i : i + step], kernel))) / step
+            self.env_hist.append(mag)
+            if len(self.env_hist) > 400:
+                self.env_hist.pop(0)
 
-        if sig_db > self.peak_level:
-            self.peak_level = 0.7 * self.peak_level + 0.3 * sig_db
-        else:
-            self.peak_level = 0.985 * self.peak_level + 0.015 * max(sig_db, self.noise_floor + 8.0)
+            lo = float(np.percentile(self.env_hist, 20))
+            hi = float(np.percentile(self.env_hist, 92))
+            if len(self.env_hist) > 15 and hi < lo * 2.2:
+                continue  # No CW carrier present above noise
+            thresh = lo + (0.38 if self.tone_on else 0.52) * (hi - lo)
+            is_on = mag > thresh
 
-        thresh = self.noise_floor + 0.55 * max(8.0, self.peak_level - self.noise_floor)
-        is_on = sig_db > thresh
+            if is_on != self.tone_on:
+                dur = self.sim_time - self.last_edge
+                if dur < 0.016:
+                    continue
+                self.last_edge = self.sim_time
+                self.tone_on = is_on
+                if not is_on:
+                    if dur < self.dit_sec * 2.0:
+                        self.symbols += "."
+                        self.dit_sec = 0.85 * self.dit_sec + 0.15 * max(0.032, min(0.13, dur))
+                    else:
+                        self.symbols += "-"
+                        self.dit_sec = 0.88 * self.dit_sec + 0.12 * max(0.032, min(0.13, dur / 3.0))
+                    self.char_flushed = False
+                    self.word_flushed = False
+            elif not self.tone_on:
+                gap = self.sim_time - self.last_edge
+                if not self.char_flushed and self.symbols and gap >= self.dit_sec * 2.2:
+                    out.append(MORSE_TABLE.get(self.symbols, "?"))
+                    self.symbols = ""
+                    self.char_flushed = True
+                elif self.char_flushed and not self.word_flushed and gap >= self.dit_sec * 5.5:
+                    self.word_flushed = True
+                    out.append(" ")
+        return "".join(out)
 
-        if is_on != self.tone_on:
-            dur = now - self.last_edge
-            self.last_edge = now
-            self.tone_on = is_on
-
-            if not is_on and dur >= 0.018:
-                # Tone just ended -> classify dit vs dah
-                if dur < self.dit_sec * 2.0:
-                    self.symbols += "."
-                    self.dit_sec = 0.8 * self.dit_sec + 0.2 * max(0.03, min(0.14, dur))
-                else:
-                    self.symbols += "-"
-                    self.dit_sec = 0.85 * self.dit_sec + 0.15 * max(0.03, min(0.14, dur / 3.0))
-                self.char_flushed = False
-                self.word_flushed = False
-            return None
-
-        # Silence gap checks while key is up
-        if not self.tone_on:
-            gap = now - self.last_edge
-            if not self.char_flushed and self.symbols and gap >= self.dit_sec * 2.4:
-                ch = MORSE_TABLE.get(self.symbols, "?")
-                self.symbols = ""
-                self.char_flushed = True
-                return ch
-            if self.char_flushed and not self.word_flushed and gap >= self.dit_sec * 6.0:
-                self.word_flushed = True
-                return " "
-        return None
+def configure_pulse_source():
+    try:
+        out = subprocess.check_output(["pactl", "list", "short", "sources"], text=True, stderr=subprocess.DEVNULL)
+        for line in out.splitlines():
+            if ("usb-Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line) and ".monitor" not in line:
+                subprocess.run(["pactl", "set-default-source", line.split()[1]], stderr=subprocess.DEVNULL)
+                return
+    except Exception:
+        pass
 
 async def run_plugin(ws_url: str, default_hz: float) -> None:
-    decoder = CWDecoder(target_hz=default_hz)
-    log.info(f"Connecting to {ws_url} (tracking RX offset {default_hz:.0f} Hz)...")
+    configure_pulse_source()
+    decoder = GoertzelCWDecoder(target_hz=default_hz)
     async with websockets.connect(ws_url) as ws:
-        log.info("Connected! Listening for CW tones on AUD0 stream...")
-        async for msg in ws:
-            if isinstance(msg, bytes) and len(msg) > 8:
-                magic, max_hz = struct.unpack("<If", msg[:8])
-                if magic == AUDIO_MAGIC:
-                    bins = np.frombuffer(msg[8:], dtype=np.float32)
-                    out = decoder.process_bins(max_hz, bins)
-                    if out:
-                        await ws.send(json.dumps({
-                            "cmd": "PUBLISH",
-                            "event": "modem.decode",
-                            "data": {"protocol": "CW", "offset_hz": round(decoder.target_hz), "text": out},
-                        }))
-            elif isinstance(msg, str):
-                ev = json.loads(msg)
+        log.info(f"Connected to {ws_url} — 4ms Goertzel CW decoder active ({default_hz:.0f} Hz)")
+        async def bus_loop():
+            async for raw in ws:
+                if not isinstance(raw, str):
+                    continue
+                ev = json.loads(raw)
                 if ev.get("event") == "modem.rx_offset":
                     decoder.target_hz = float(ev.get("data", {}).get("hz", decoder.target_hz))
                     log.info(f"Updated CW RX offset -> {decoder.target_hz:.0f} Hz")
+        async def aud_loop():
+            proc = await asyncio.create_subprocess_exec(
+                "parec", "--format=s16le", f"--rate={SAMPLE_RATE}", "--channels=1", "--latency-msec=40",
+                stdout=asyncio.subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                while True:
+                    buf = await proc.stdout.readexactly(640)  # 320 samples = 40 ms
+                    samples = np.frombuffer(buf, dtype=np.int16).astype(np.float32) / 32768.0
+                    text = decoder.process_block(samples)
+                    if text:
+                        await ws.send(json.dumps({
+                            "cmd": "PUBLISH",
+                            "event": "modem.decode",
+                            "data": {"protocol": "CW", "offset_hz": round(decoder.target_hz), "text": text},
+                        }))
+            finally:
+                proc.kill()
+                await proc.wait()
+        await asyncio.gather(bus_loop(), aud_loop())
 
 async def run_forever(ws_url: str, default_hz: float) -> None:
     while True:
         try:
             await run_plugin(ws_url, default_hz)
         except Exception as e:
-            log.warning(f"Bus not ready ({e}), retrying in 1.5s...")
+            log.warning(f"Retrying in 1.5s ({e})...")
             await asyncio.sleep(1.5)
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="WaveDeck OS Live CW Decoder Plugin")
-    ap.add_argument("--ws", default="ws://127.0.0.1:8765", help="WaveDeck WebSocket bus URL")
-    ap.add_argument("--hz", type=float, default=700.0, help="Initial CW audio pitch in Hz")
-    args = ap.parse_args()
-    try:
-        asyncio.run(run_forever(args.ws, args.hz))
-    except KeyboardInterrupt:
-        log.info("CW decoder plugin stopped.")
-
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ws", default="ws://127.0.0.1:8765")
+    ap.add_argument("--hz", type=float, default=700.0)
+    try:
+        asyncio.run(run_forever(ap.parse_args().ws, ap.parse_args().hz))
+    except KeyboardInterrupt:
+        pass

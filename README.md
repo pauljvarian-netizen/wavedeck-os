@@ -58,3 +58,14 @@ MIT License — Free to use, modify, and extend.
 
 ### QLog UDP Logging (`plugins/qlog_logger.py`)
 - Click any decoded callsign in the Digital Decoders console to populate the QLog bar and send ADIF 3.1.4 records via UDP to QLog's default FLDigi ADIF port (`127.0.0.1:9876`).
+
+### Operator Rig-Mode & Filter Setup (Best Decoder Copy)
+
+| WaveDeck Decoder | Required Rig Mode | Audio Waterfall Offset | Notes |
+| :--- | :--- | :--- | :--- |
+| **CW Decoder** | `CW-U` / `CW-L` | `600–750 Hz` (match rig pitch) | Narrow CW roofing filter prevents wide passband noise from swamping Morse dits/dahs |
+| **Native FT8 / JS8Call** | `DATA-U` | `500–3000 Hz` | Uses flat 3 kHz digital passband with speech processor/DNR off |
+| **Native PSK31 / RTTY** | `DATA-U` | `1000–2500 Hz` (right-click trace) | Squaring AFC tracks ±30 Hz around green RX cursor |
+
+### Synthetic Decoder Verification (`scripts/test_decoders.py`)
+Run `python3 scripts/test_decoders.py` anytime (no radio required) to verify CW, BPSK31, and RTTY DSP decoding against synthetic noisy/offset test signals.
