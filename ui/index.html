@@ -68,6 +68,8 @@
       <label><input type="checkbox" checked onchange="togglePanel('card-rf', this.checked)"> RF Panadapter</label>
       <label><input type="checkbox" checked onchange="togglePanel('card-audio', this.checked)"> Audio Waterfall</label>
       <label><input type="checkbox" checked onchange="togglePanel('card-plugins', this.checked)"> Digital Decoders</label>
+      <label title="Automatically switch transceiver mode (CW-U / DATA-U) when enabling decoders"><input id="auto-rig-mode" type="checkbox" checked> Auto-Rig Mode</label>
+      <label title="Automatically tune to the active band watering hole when switching decoder modes"><input id="auto-qsy-mode" type="checkbox"> Auto-QSY</label>
       <a href="/custom.html" style="margin-left:auto; color:var(--accent); text-decoration:none; font-weight:600;">Open Blank Custom Faceplate →</a>
     </div>
     <div class="vfo-row">
@@ -139,11 +141,11 @@
   <div class="card">
     <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
       <span><strong>Plugins:</strong>
-        <button id="cw-tog" onclick="cwEnabled=!cwEnabled; this.classList.toggle('active', cwEnabled); this.textContent='CW Decoder: '+(cwEnabled?'ON':'OFF')">CW Decoder: OFF</button>
-        <button id="sp-tog" class="active" onclick="spotsEnabled=!spotsEnabled; if(!spotsEnabled) rfSpots=[]; this.classList.toggle('active', spotsEnabled); this.textContent='Native FT8: '+(spotsEnabled?'ON':'OFF')">Native FT8: ON</button>
-        <select id="psk-rtty-sel" onchange="setPskRttyMode(this.value)"><option value="OFF">PSK/RTTY: OFF</option><option value="PSK31">PSK31: ON</option><option value="RTTY">RTTY: ON</option></select>
-        <button id="js8-launch" onclick="sendCmd({cmd:'PUBLISH', event:'js8.launch', data:{}})" title="Launch external JS8Call companion app">Launch JS8Call</button>
-        <button id="js8-tog" class="active" style="display:none;" onclick="js8Enabled=!js8Enabled; if(!js8Enabled) rfSpots=rfSpots.filter(x=>!(x.text||'').startsWith('JS8:')); this.classList.toggle('active', js8Enabled); this.textContent='JS8Call: '+(js8Enabled?'ON':'OFF'); document.getElementById('js8-tx-row').style.display=(js8Connected && js8Enabled)?'flex':'none'">JS8Call: ON</button>
+        <button id="cw-tog" onclick="toggleDecoderMode('CW')">CW Decoder: OFF</button>
+        <button id="sp-tog" class="active" onclick="toggleDecoderMode('FT8')">Native FT8: ON</button>
+        <select id="psk-rtty-sel" onchange="toggleDecoderMode(this.value)"><option value="OFF">PSK/RTTY: OFF</option><option value="PSK31">PSK31: ON</option><option value="RTTY">RTTY: ON</option></select>
+        <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
+        <button id="js8-tog" style="display:none;" onclick="toggleDecoderMode('JS8')">JS8Call: OFF</button>
       </span>
       <button onclick="document.getElementById('decode-box').textContent=''">Clear Text</button>
     </div>
@@ -240,14 +242,91 @@
     let rigState = { nb: false, nr: false };
     let rfSpots = [];
     let cwEnabled = false, spotsEnabled = true, js8Enabled = true, js8Connected = false;
-    function setPskRttyMode(mode) {
-      document.getElementById("psk-rtty-sel").style.borderColor = mode === "OFF" ? "" : "#3fb950";
-      sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode}});
-      if (mode !== "OFF") {
+    const WATERING_HOLES = {
+      CW:    { 80:3540000, 40:7040000, 30:10115000, 20:14040000, 17:18085000, 15:21040000, 12:24905000, 10:28040000, 6:50090000 },
+      FT8:   { 80:3573000, 40:7074000, 30:10136000, 20:14074000, 17:18100000, 15:21074000, 12:24915000, 10:28074000, 6:50313000 },
+      JS8:   { 80:3578000, 40:7078000, 30:10130000, 20:14078000, 17:18104000, 15:21078000, 12:24922000, 10:28078000, 6:50318000 },
+      PSK31: { 80:3580000, 40:7070000, 30:10142000, 20:14070000, 17:18100000, 15:21070000, 12:24920000, 10:28120000, 6:50290000 },
+      RTTY:  { 80:3585000, 40:7085000, 30:10145000, 20:14085000, 17:18105000, 15:21085000, 12:24925000, 10:28085000, 6:50295000 }
+    };
+    function currentBandMeters(hz) {
+      if (hz < 4500000) return 80; if (hz < 8000000) return 40; if (hz < 12000000) return 30;
+      if (hz < 16000000) return 20; if (hz < 19500000) return 17; if (hz < 23000000) return 15;
+      if (hz < 26500000) return 12; if (hz < 40000000) return 10; return 6;
+    }
+    function syncRigForDecoder(targetMode, pitchHz = null, decoderKey = null) {
+      const autoEl = document.getElementById("auto-rig-mode");
+      if (autoEl && autoEl.checked) {
+        if (targetMode === "CW-U" && currentMode !== "CW-U" && currentMode !== "CW-L") {
+          setMode("CW-U");
+        } else if (targetMode === "DATA-U") {
+          if (currentMode !== "DATA-U" && currentMode !== "DATA-L") setMode("DATA-U");
+          if (rigState && rigState.nr) rigAction("set_nr", { val: 0 });
+        }
+        if (pitchHz !== null) {
+          rxAudioHz = pitchHz;
+          document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
+          sendCmd({cmd: "PUBLISH", event: "modem.rx_offset", data: {hz: rxAudioHz}});
+        }
+      }
+      const qsyEl = document.getElementById("auto-qsy-mode");
+      if (qsyEl && qsyEl.checked && decoderKey && WATERING_HOLES[decoderKey]) {
+        const b = currentBandMeters(currentFreq);
+        const dest = WATERING_HOLES[decoderKey][b];
+        if (dest && Math.abs(currentFreq - dest) > 2500) sendCmd({cmd: "SET_FREQ", freq_hz: dest});
+      }
+    }
+    function toggleDecoderMode(mode) {
+      if (mode === "CW") cwEnabled = !cwEnabled;
+      else if (mode === "FT8") spotsEnabled = !spotsEnabled;
+      else if (mode === "JS8") {
+        if (!js8Connected) { sendCmd({cmd: "PUBLISH", event: "js8.launch", data: {}}); js8Enabled = true; }
+        else { js8Enabled = !js8Enabled; }
+      }
+
+      // Enforce mutual exclusivity when enabling a mode
+      if (mode === "CW" && cwEnabled) {
+        spotsEnabled = false; js8Enabled = false;
+        document.getElementById("psk-rtty-sel").value = "OFF";
+        sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
+        syncRigForDecoder("CW-U", 700, "CW");
+      } else if (mode === "FT8" && spotsEnabled) {
+        cwEnabled = false; js8Enabled = false;
+        document.getElementById("psk-rtty-sel").value = "OFF";
+        sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
+        syncRigForDecoder("DATA-U", null, mode);
+      } else if ((mode === "PSK31" || mode === "RTTY") && mode !== "OFF") {
+        cwEnabled = false; spotsEnabled = false; js8Enabled = false;
+        sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode}});
+        syncRigForDecoder("DATA-U", null, mode);
         const box = document.getElementById("decode-box");
         box.appendChild(document.createTextNode("\n[" + mode + " @ " + rxAudioHz + " Hz — Right-click Audio Waterfall to tune]\n"));
         box.scrollTop = box.scrollHeight;
+      } else if (mode === "OFF") {
+        sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
+      } else if (mode === "JS8" && js8Enabled) {
+        cwEnabled = false; spotsEnabled = false;
+        document.getElementById("psk-rtty-sel").value = "OFF";
+        sendCmd({cmd: "PUBLISH", event: "modem.psk_rtty_mode", data: {mode: "OFF"}});
+        syncRigForDecoder("DATA-U", null, mode);
       }
+
+      if (!spotsEnabled && !js8Enabled) rfSpots = [];
+      const cwBtn = document.getElementById("cw-tog");
+      cwBtn.classList.toggle("active", cwEnabled);
+      cwBtn.textContent = "CW Decoder: " + (cwEnabled ? "ON" : "OFF");
+
+      const spBtn = document.getElementById("sp-tog");
+      spBtn.classList.toggle("active", spotsEnabled);
+      spBtn.textContent = "Native FT8: " + (spotsEnabled ? "ON" : "OFF");
+
+      const jsBtn = document.getElementById("js8-tog");
+      jsBtn.classList.toggle("active", js8Enabled);
+      jsBtn.textContent = "JS8Call: " + (js8Enabled ? "ON" : "OFF");
+      document.getElementById("js8-tx-row").style.display = (js8Connected && js8Enabled) ? "flex" : "none";
+
+      const sel = document.getElementById("psk-rtty-sel");
+      sel.classList.toggle("active", sel.value !== "OFF");
     }
     function setBand(hz) {
       sendCmd({cmd: "SET_FREQ", freq_hz: hz});
