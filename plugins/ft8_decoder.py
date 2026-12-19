@@ -26,7 +26,7 @@ def extract_call(text):
 
 async def decode_cycle(tmp_dir: Path, mode: str, jt9_bin: str, wsprd_bin: str) -> list:
     cycle = 7.5 if mode == "FT4" else (120.0 if mode == "WSPR" else 15.0)
-    rec_sec = "6.5" if mode == "FT4" else ("114" if mode == "WSPR" else "14")
+    rec_sec = "6" if mode == "FT4" else ("114" if mode == "WSPR" else "13")
     now = time.time()
     wait_sec = cycle - (now % cycle)
     if wait_sec < 0.35: wait_sec += cycle
@@ -44,7 +44,7 @@ async def decode_cycle(tmp_dir: Path, mode: str, jt9_bin: str, wsprd_bin: str) -
     if mode in ("FT8", "FT4"):
         flag = "--ft4" if mode == "FT4" else "--ft8"
         dp = await asyncio.create_subprocess_exec(
-            jt9_bin, flag, "-d", "2", str(wav), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, cwd=str(tmp_dir))
+            jt9_bin, flag, "-d", "1", str(wav), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, cwd=str(tmp_dir))
         out, _ = await dp.communicate()
         for ln in out.decode("utf-8", errors="ignore").splitlines():
             m = re.match(r"^\d{6}\s+([+-]?\d+)\s+[+-]?\d+\.\d+\s+(\d+)\s+[~+]\s+(.+)$", ln.strip())

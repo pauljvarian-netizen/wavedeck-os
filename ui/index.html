@@ -172,6 +172,7 @@
     <div id="js8-tx-row" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
       <strong style="color:#f85149;">TX:</strong>
       <input id="my-call" type="text" value="AB2ED" title="Your Callsign" onchange="localStorage.setItem('wavedeck_mycall', this.value.toUpperCase())" style="width:68px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
+      <input id="my-grid" type="text" value="EM63" maxlength="6" title="Your Maidenhead Grid" onchange="localStorage.setItem('wavedeck_mygrid', this.value.toUpperCase())" style="width:52px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
       <button onclick="fillTxMacro('CQ')">CQ</button>
       <button onclick="fillTxMacro('REPLY')">Reply</button>
       <button onclick="fillTxMacro('RPT')">599</button>
@@ -357,19 +358,30 @@
     }
     function activeTxProtocol() {
       if (cwEnabled) return "CW";
+      const wsSel = document.getElementById("wsjt-sel");
+      if (spotsEnabled && wsSel && wsSel.value === "FT8") return "FT8";
       const pskSel = document.getElementById("psk-rtty-sel");
       if (pskSel && pskSel.value !== "OFF") return pskSel.value;
       if (js8Enabled && js8Connected) return "JS8";
-      return currentMode.startsWith("CW") ? "CW" : "PSK31";
+      return currentMode.startsWith("CW") ? "CW" : "FT8";
     }
     function fillTxMacro(kind) {
       const my = (document.getElementById("my-call").value || "AB2ED").trim().toUpperCase();
+      const grid = (document.getElementById("my-grid").value || "EM63").trim().toUpperCase().slice(0, 4);
       const dx = (document.getElementById("qlog-call").value || "DX").trim().toUpperCase();
+      const proto = activeTxProtocol();
       const inp = document.getElementById("js8-tx-input");
-      if (kind === "CQ") inp.value = `CQ CQ DE ${my} ${my} K`;
-      else if (kind === "REPLY") inp.value = `${dx} DE ${my} ${my} K`;
-      else if (kind === "RPT") inp.value = `${dx} DE ${my} UR 599 599 BK`;
-      else if (kind === "73") inp.value = `${dx} DE ${my} TU 73 SK`;
+      if (proto === "FT8") {
+        if (kind === "CQ") inp.value = `CQ ${my} ${grid}`;
+        else if (kind === "REPLY") inp.value = `${dx} ${my} ${grid}`;
+        else if (kind === "RPT") inp.value = `${dx} ${my} ${document.getElementById("qlog-rst-s").value || "-10"}`;
+        else if (kind === "73") inp.value = `${dx} ${my} RR73`;
+      } else {
+        if (kind === "CQ") inp.value = `CQ CQ DE ${my} ${my} K`;
+        else if (kind === "REPLY") inp.value = `${dx} DE ${my} ${my} K`;
+        else if (kind === "RPT") inp.value = `${dx} DE ${my} UR 599 599 BK`;
+        else if (kind === "73") inp.value = `${dx} DE ${my} TU 73 SK`;
+      }
       inp.focus();
     }
     function sendUnifiedTx() {
@@ -699,6 +711,10 @@
           if (/^[A-R]{2}[0-9]{2}$/.test(m) || m === "FT8" || m === "JS8" || m === "PSK31") return m;
           return `<span class="call-link" onclick="selectCallForLog('${m}', '${proto}')">${m}</span>`;
         });
+        const myCall = (document.getElementById("my-call")?.value || "").trim().toUpperCase();
+        if (myCall && (msg.data.text || "").toUpperCase().includes(myCall) && !(msg.data.text || "").includes("TX]")) {
+          line.style.background = "#2ea04333"; line.style.color = "#ffe600"; line.style.fontWeight = "700"; line.style.display = "block";
+        }
         box.appendChild(line);
         box.scrollTop = box.scrollHeight;
         return;
@@ -850,6 +866,8 @@
       const el = document.getElementById(id);
       if (el) el.style.display = show ? "" : "none";
     }
+    const sc = localStorage.getItem("wavedeck_mycall"); if (sc) document.getElementById("my-call").value = sc;
+    const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) document.getElementById("my-grid").value = sg;
     const savedTheme = localStorage.getItem("wavedeck_theme");
     if (savedTheme) {
       document.getElementById("theme-select").value = savedTheme;

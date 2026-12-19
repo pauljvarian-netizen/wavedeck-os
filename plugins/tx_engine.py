@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """WaveDeck OS Plugin — Unified TX Engine (CAT CW Keyer, BPSK31, RTTY & JS8)"""
-import argparse, asyncio, json, logging, subprocess, sys
+import argparse, asyncio, json, logging, subprocess, sys, time
 from pathlib import Path
 import numpy as np
 import websockets
@@ -24,6 +24,27 @@ def configure_pulse_sink():
                 return
     except Exception:
         pass
+
+def synth_ft8(text: str, base_hz: float = 1500.0) -> np.ndarray:
+    out = subprocess.check_output(["/usr/bin/ft8code", text.upper()], text=True, stderr=subprocess.DEVNULL)
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    tones_str = "".join(lines[-1].split())
+    if len(tones_str) != 79 or not tones_str.isdigit():
+        raise ValueError(f"Invalid ft8code symbols: {tones_str}")
+    tones = np.array([int(c) for c in tones_str], dtype=np.float64)
+    sps = 1280  # 8000 Hz / 6.25 baud = 1280 samples/symbol (12.64s total)
+    freq_seq = np.repeat(base_hz + tones * 6.25, sps)
+    # Gaussian smoothing (BT=2.0 -> sigma ~ 0.16 symbol) for clean 8-GFSK spectrum
+    k_len = 257
+    t_k = np.linspace(-1.5, 1.5, k_len)
+    gauss = np.exp(-0.5 * (t_k / 0.35) ** 2); gauss /= np.sum(gauss)
+    freq_smooth = np.convolve(freq_seq, gauss, mode="same")
+    phase = np.cumsum(2.0 * np.pi * freq_smooth / FS)
+    sig = 0.45 * np.sin(phase)
+    ramp = int(FS * 0.015)
+    win = 0.5 * (1.0 - np.cos(np.pi * np.arange(ramp) / ramp))
+    sig[:ramp] *= win; sig[-ramp:] *= win[::-1]
+    return sig.astype(np.float32)
 
 def synth_cw(text: str, hz: float = 700.0, wpm: int = 20) -> np.ndarray:
     dit = int(FS * (1.2 / wpm))
@@ -145,6 +166,22 @@ async def run_plugin(ws_url: str):
                             await asyncio.sleep(0.35)
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
                     tx_task = asyncio.create_task(cw_tx_seq())
+                elif mode == "FT8":
+                    if tx_task and not tx_task.done(): continue
+                    abort_ev.clear()
+                    async def ft8_tx_seq(msg_txt=text, tone_hz=hz):
+                        wav = synth_ft8(msg_txt, tone_hz)
+                        wait_s = 15.0 - (time.time() % 15.0)
+                        if wait_s < 0.3: wait_s += 15.0
+                        await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
+                            "data": {"protocol": "FT8", "text": f"[FT8] Armed for next UTC slot in {wait_s:.1f}s...\n"}}))
+                        try:
+                            await asyncio.wait_for(abort_ev.wait(), timeout=wait_s + 0.15)
+                            return
+                        except asyncio.TimeoutError:
+                            pass
+                        await play_audio_tx(ws, wav, abort_ev)
+                    tx_task = asyncio.create_task(ft8_tx_seq())
                 elif mode in ("PSK31", "RTTY"):
                     if tx_task and not tx_task.done(): continue
                     abort_ev.clear()
