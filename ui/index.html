@@ -169,9 +169,16 @@
       <button onclick="sendQlogEntry()" style="background:#238636; color:#fff; border-color:#2ea043;">Log to QLog</button>
       <span id="qlog-status" style="color:#3fb950; font-size:11px; margin-left:auto;"></span>
     </div>
-    <div id="js8-tx-row" style="display:none; gap:8px; margin-top:8px;">
-      <input id="js8-tx-input" type="text" placeholder="Type JS8Call message (e.g. @HB HEARTBEAT EM64 or K4ABC SNR?)..." style="flex:1; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:6px 10px; font-family:ui-monospace, monospace; font-size:13px;" onkeydown="if(event.key==='Enter') sendJs8Tx()">
-      <button onclick="sendJs8Tx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send JS8 TX</button>
+    <div id="js8-tx-row" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
+      <strong style="color:#f85149;">TX:</strong>
+      <input id="my-call" type="text" value="AB2ED" title="Your Callsign" onchange="localStorage.setItem('wavedeck_mycall', this.value.toUpperCase())" style="width:68px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
+      <button onclick="fillTxMacro('CQ')">CQ</button>
+      <button onclick="fillTxMacro('REPLY')">Reply</button>
+      <button onclick="fillTxMacro('RPT')">599</button>
+      <button onclick="fillTxMacro('73')">73</button>
+      <input id="js8-tx-input" type="text" placeholder="Select macro or type TX text..." style="flex:1; min-width:140px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 8px; font-family:ui-monospace, monospace; font-size:12px;" onkeydown="if(event.key==='Enter') sendUnifiedTx()">
+      <button onclick="sendUnifiedTx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send TX</button>
+      <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
     </div>
   </div>
 
@@ -277,6 +284,11 @@
           document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
           sendCmd({cmd: "PUBLISH", event: "modem.rx_offset", data: {hz: rxAudioHz}});
         }
+        if (pitchHz !== null && audTxLock) {
+          txAudioHz = pitchHz;
+          document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+          sendCmd({cmd: "PUBLISH", event: "modem.tx_offset", data: {hz: txAudioHz}});
+        }
       }
       const qsyEl = document.getElementById("auto-qsy-mode");
       if (qsyEl && qsyEl.checked && decoderKey && WATERING_HOLES[decoderKey]) {
@@ -330,7 +342,7 @@
       const jsBtn = document.getElementById("js8-tog");
       jsBtn.classList.toggle("active", js8Enabled);
       jsBtn.textContent = "JS8Call: " + (js8Enabled ? "ON" : "OFF");
-      document.getElementById("js8-tx-row").style.display = (js8Connected && js8Enabled) ? "flex" : "none";
+      // Unified TX bar always visible
 
       const sel = document.getElementById("psk-rtty-sel");
       sel.classList.toggle("active", sel.value !== "OFF");
@@ -343,11 +355,28 @@
         ws.send(JSON.stringify(obj));
       }
     }
-    function sendJs8Tx() {
+    function activeTxProtocol() {
+      if (cwEnabled) return "CW";
+      const pskSel = document.getElementById("psk-rtty-sel");
+      if (pskSel && pskSel.value !== "OFF") return pskSel.value;
+      if (js8Enabled && js8Connected) return "JS8";
+      return currentMode.startsWith("CW") ? "CW" : "PSK31";
+    }
+    function fillTxMacro(kind) {
+      const my = (document.getElementById("my-call").value || "AB2ED").trim().toUpperCase();
+      const dx = (document.getElementById("qlog-call").value || "DX").trim().toUpperCase();
+      const inp = document.getElementById("js8-tx-input");
+      if (kind === "CQ") inp.value = `CQ CQ DE ${my} ${my} K`;
+      else if (kind === "REPLY") inp.value = `${dx} DE ${my} ${my} K`;
+      else if (kind === "RPT") inp.value = `${dx} DE ${my} UR 599 599 BK`;
+      else if (kind === "73") inp.value = `${dx} DE ${my} TU 73 SK`;
+      inp.focus();
+    }
+    function sendUnifiedTx() {
       const inp = document.getElementById("js8-tx-input");
       const txt = inp.value.trim();
       if (!txt) return;
-      sendCmd({cmd: "PUBLISH", event: "js8.tx", data: {text: txt}});
+      sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz}});
       inp.value = "";
     }
     function selectCallForLog(call, proto) {
@@ -640,7 +669,7 @@
         js8Connected = !!msg.data.connected;
         document.getElementById("js8-launch").style.display = js8Connected ? "none" : "inline-block";
         document.getElementById("js8-tog").style.display = js8Connected ? "inline-block" : "none";
-        document.getElementById("js8-tx-row").style.display = (js8Connected && js8Enabled) ? "flex" : "none";
+        // Unified TX bar always visible
         return;
       }
       if (msg.event === "spot.rf") {
@@ -680,6 +709,12 @@
       currentFreq = d.freq_hz;
       currentMode = d.mode;
       if (fixedAnchor === null) fixedAnchor = currentFreq;
+      if (!window._didInitDecoderSync) {
+        window._didInitDecoderSync = true;
+        if (d.mode === "CW-U" || d.mode === "CW-L") {
+          toggleDecoderMode("CW");
+        }
+      }
 
       document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
       renderInteractiveVfo(d.freq_hz);
@@ -788,7 +823,7 @@
       c.addEventListener("click", e => {
         const rect = c.getBoundingClientRect();
         txAudioHz = Math.round(((e.clientX - rect.left) / rect.width) * audMaxHz);
-        document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+        document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`; sendCmd({cmd:"PUBLISH", event:"modem.tx_offset", data:{hz:txAudioHz}});
         if (audTxLock) {
           rxAudioHz = txAudioHz;
           document.getElementById("rx-off-lbl").textContent = `RX: ${rxAudioHz} Hz`;
@@ -803,7 +838,7 @@
         ws.send(JSON.stringify({ cmd: "PUBLISH", event: "modem.rx_offset", data: { hz: rxAudioHz } }));
         if (audTxLock) {
           txAudioHz = rxAudioHz;
-          document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`;
+          document.getElementById("tx-off-lbl").textContent = `TX: ${txAudioHz} Hz`; sendCmd({cmd:"PUBLISH", event:"modem.tx_offset", data:{hz:txAudioHz}});
         }
       });
     });

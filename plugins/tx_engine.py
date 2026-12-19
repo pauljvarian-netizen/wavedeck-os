@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""WaveDeck OS Plugin — Unified TX Engine (CAT CW Keyer, BPSK31, RTTY & JS8)"""
+import argparse, asyncio, json, logging, subprocess, sys
+from pathlib import Path
+import numpy as np
+import websockets
+
+sys.path.insert(0, str(Path(__file__).parent))
+from psk_rtty_decoder import VARICODE, BAUDOT_LTRS, BAUDOT_FIGS
+from cw_decoder import MORSE_TABLE
+INV_MORSE = {v: k for k, v in MORSE_TABLE.items()}
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [tx_engine] %(message)s", datefmt="%H:%M:%S")
+log = logging.getLogger("tx_engine")
+FS = 8000
+INV_VARI = {v: k for k, v in VARICODE.items()}
+
+def configure_pulse_sink():
+    try:
+        out = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True, stderr=subprocess.DEVNULL)
+        for line in out.splitlines():
+            if "usb-Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line:
+                subprocess.run(["pactl", "set-default-sink", line.split()[1]], stderr=subprocess.DEVNULL)
+                return
+    except Exception:
+        pass
+
+def synth_cw(text: str, hz: float = 700.0, wpm: int = 20) -> np.ndarray:
+    dit = int(FS * (1.2 / wpm))
+    ramp = int(FS * 0.005)
+    win = 0.5 * (1.0 - np.cos(np.pi * np.arange(ramp) / max(1, ramp)))
+    segs = [np.zeros(int(FS * 0.12))]
+    for ch in text.upper():
+        if ch == " ":
+            segs.append(np.zeros(dit * 4))
+            continue
+        code = INV_MORSE.get(ch, "")
+        for sym in code:
+            dur = dit if sym == "." else dit * 3
+            env = np.ones(dur)
+            if len(env) > 2 * ramp:
+                env[:ramp] *= win
+                env[-ramp:] *= win[::-1]
+            segs.append(env)
+            segs.append(np.zeros(dit))
+        segs.append(np.zeros(dit * 2))
+    segs.append(np.zeros(int(FS * 0.15)))
+    e = np.concatenate(segs)
+    return (0.45 * e * np.sin(2.0 * np.pi * hz * np.arange(len(e)) / FS)).astype(np.float32)
+
+def synth_bpsk31(text: str, hz: float) -> np.ndarray:
+    sps = int(FS / 31.25)  # 256 samples/symbol
+    bits = "0" * 24 + "".join(INV_VARI[c] + "00" for c in text if c in INV_VARI) + "1" * 16
+    phase, segs = 1.0, []
+    for b in bits:
+        if b == "0":
+            segs.append(phase * np.cos(np.pi * np.arange(sps) / sps))
+            phase = -phase
+        else:
+            segs.append(np.full(sps, phase))
+    bb = np.concatenate(segs)
+    return (0.45 * bb * np.cos(2 * np.pi * hz * np.arange(len(bb)) / FS)).astype(np.float32)
+
+def synth_rtty(text: str, hz: float) -> np.ndarray:
+    spb = int(round(FS / 45.45))  # 176 samples/bit
+    freqs = [hz + 85.0] * 1600
+    figs = False
+    for ch in text.upper():
+        if ch in BAUDOT_LTRS and ch != " ":
+            if figs:
+                for b in tuple((0, 1, 1, 1, 1, 1, 1, 1)): freqs.extend([hz + 85.0 if b else hz - 85.0] * spb)
+                figs = False
+            idx = BAUDOT_LTRS.index(ch)
+        elif ch in BAUDOT_FIGS and ch != " ":
+            if not figs:
+                for b in tuple((0, 1, 1, 0, 1, 1, 1, 1)): freqs.extend([hz + 85.0 if b else hz - 85.0] * spb)
+                figs = True
+            idx = BAUDOT_FIGS.index(ch)
+        else:
+            idx = 4
+        for b in [0] + [(idx >> i) & 1 for i in range(5)] + list((1, 1)):
+            freqs.extend([hz + 85.0 if b else hz - 85.0] * spb)
+    freqs.extend([hz + 85.0] * 800)
+    ph = np.cumsum(2 * np.pi * np.array(freqs) / FS)
+    return (0.45 * np.sin(ph)).astype(np.float32)
+
+async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
+    configure_pulse_sink()
+    pcm = np.clip(samples * 32767.0, -32768, 32767).astype(np.int16).tobytes()
+    await ws.send(json.dumps({"cmd": "PTT", "tx": True}))
+    await asyncio.sleep(0.08)
+    proc = await asyncio.create_subprocess_exec(
+        "paplay", "--raw", "--format=s16le", f"--rate={FS}", "--channels=1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        proc.stdin.write(pcm)
+        await proc.stdin.drain()
+        proc.stdin.close()
+        wait_task = asyncio.create_task(proc.wait())
+        abort_task = asyncio.create_task(abort_ev.wait())
+        done, _ = await asyncio.wait({wait_task, abort_task}, return_when=asyncio.FIRST_COMPLETED)
+        if abort_task in done and proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    finally:
+        await asyncio.sleep(0.05)
+        await ws.send(json.dumps({"cmd": "PTT", "tx": False}))
+
+async def run_plugin(ws_url: str):
+    tx_hz, abort_ev, tx_task = 1500.0, asyncio.Event(), None
+    async with websockets.connect(ws_url) as ws:
+        log.info(f"Connected to {ws_url} — Unified TX Engine ready (CW / PSK31 / RTTY / JS8)")
+        async for raw in ws:
+            if not isinstance(raw, str): continue
+            ev = json.loads(raw); en = ev.get("event", ""); ed = ev.get("data") or {}
+            if en == "modem.tx_offset":
+                tx_hz = float(ed.get("hz", tx_hz))
+            elif en == "modem.tx_abort":
+                abort_ev.set()
+                await ws.send(json.dumps({"cmd": "RIG_ACTION", "action": "cw_abort"}))
+                await ws.send(json.dumps({"cmd": "PTT", "tx": False}))
+                log.warning("TX ABORTED by operator")
+            elif en == "modem.tx":
+                mode = str(ed.get("mode", "CW")).upper()
+                text = str(ed.get("text", "")).strip()
+                hz = float(ed.get("hz", tx_hz))
+                if not text: continue
+                await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": f"\n[{mode} TX] {text}\n"}}))
+                if mode == "JS8":
+                    await ws.send(json.dumps({"cmd": "PUBLISH", "event": "js8.tx", "data": {"text": text}}))
+                elif mode == "CW":
+                    if tx_task and not tx_task.done(): continue
+                    abort_ev.clear()
+                    async def cw_tx_seq(msg_txt=text, tone_hz=hz):
+                        await ws.send(json.dumps({"cmd": "SET_MODE", "mode": "DATA-U"}))
+                        await asyncio.sleep(0.15)
+                        try:
+                            await play_audio_tx(ws, synth_cw(msg_txt, tone_hz), abort_ev)
+                        finally:
+                            await asyncio.sleep(0.1)
+                            await ws.send(json.dumps({"cmd": "SET_MODE", "mode": "CW-U"}))
+                    tx_task = asyncio.create_task(cw_tx_seq())
+                elif mode in ("PSK31", "RTTY"):
+                    if tx_task and not tx_task.done(): continue
+                    abort_ev.clear()
+                    wav = synth_bpsk31(text, hz) if mode == "PSK31" else synth_rtty(text, hz)
+                    tx_task = asyncio.create_task(play_audio_tx(ws, wav, abort_ev))
+
+async def run_forever(ws_url: str):
+    while True:
+        try: await run_plugin(ws_url)
+        except Exception as e: log.warning(f"Retrying in 1.5s ({e})..."); await asyncio.sleep(1.5)
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ws", default="ws://127.0.0.1:8765")
+    try: asyncio.run(run_forever(ap.parse_args().ws))
+    except KeyboardInterrupt: pass

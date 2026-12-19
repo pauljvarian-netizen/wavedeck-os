@@ -92,13 +92,16 @@ def configure_pulse_source():
 async def run_plugin(ws_url: str, default_hz: float) -> None:
     configure_pulse_source()
     decoder = GoertzelCWDecoder(target_hz=default_hz)
+    is_tx = False
     async with websockets.connect(ws_url) as ws:
         log.info(f"Connected to {ws_url} — 4ms Goertzel CW decoder active ({default_hz:.0f} Hz)")
         async def bus_loop():
+            nonlocal is_tx
             async for raw in ws:
                 if not isinstance(raw, str):
                     continue
                 ev = json.loads(raw)
+                if ev.get('event') == 'rig.state': is_tx = bool((ev.get('data') or {}).get('tx', False))
                 if ev.get("event") == "modem.rx_offset":
                     decoder.target_hz = float(ev.get("data", {}).get("hz", decoder.target_hz))
                     log.info(f"Updated CW RX offset -> {decoder.target_hz:.0f} Hz")
@@ -109,6 +112,7 @@ async def run_plugin(ws_url: str, default_hz: float) -> None:
             try:
                 while True:
                     buf = await proc.stdout.readexactly(640)  # 320 samples = 40 ms
+                    if is_tx: continue
                     samples = np.frombuffer(buf, dtype=np.int16).astype(np.float32) / 32768.0
                     text = decoder.process_block(samples)
                     if text:
