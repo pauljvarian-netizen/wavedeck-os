@@ -651,6 +651,24 @@
       return [255, Math.round(255 - (v - 0.82) * 900), Math.round((v - 0.82) * 900)];
     }
 
+    const BAND_PLAN_SEGMENTS = [
+      [1800000, 1840000, "160m CW", "#d29922"], [1840000, 2000000, "160m SSB", "#3fb950"],
+      [3500000, 3570000, "80m CW", "#d29922"], [3570000, 3600000, "80m DIGI", "#39c5cf"], [3600000, 4000000, "80m SSB", "#3fb950"],
+      [5330500, 5405000, "60m CH", "#39c5cf"],
+      [7000000, 7040000, "40m CW", "#d29922"], [7040000, 7125000, "40m DIGI", "#39c5cf"], [7125000, 7300000, "40m SSB", "#3fb950"],
+      [10100000, 10130000, "30m CW", "#d29922"], [10130000, 10150000, "30m DIGI", "#39c5cf"],
+      [14000000, 14070000, "20m CW", "#d29922"], [14070000, 14150000, "20m DIGI", "#39c5cf"], [14150000, 14350000, "20m SSB", "#3fb950"],
+      [18068000, 18095000, "17m CW", "#d29922"], [18095000, 18110000, "17m DIGI", "#39c5cf"], [18110000, 18168000, "17m SSB", "#3fb950"],
+      [21000000, 21070000, "15m CW", "#d29922"], [21070000, 21200000, "15m DIGI", "#39c5cf"], [21200000, 21450000, "15m SSB", "#3fb950"],
+      [24890000, 24915000, "12m CW", "#d29922"], [24915000, 24930000, "12m DIGI", "#39c5cf"], [24930000, 24990000, "12m SSB", "#3fb950"],
+      [28000000, 28070000, "10m CW", "#d29922"], [28070000, 28300000, "10m DIGI", "#39c5cf"], [28300000, 29700000, "10m SSB", "#3fb950"],
+      [50000000, 50100000, "6m CW", "#d29922"], [50100000, 50300000, "6m SSB", "#3fb950"], [50300000, 50400000, "6m DIGI", "#39c5cf"]
+    ];
+    let specHoverX = null;
+    if (typeof sCtx !== "undefined" && sCtx.canvas) {
+      sCtx.canvas.addEventListener("mousemove", e => { const r = sCtx.canvas.getBoundingClientRect(); specHoverX = ((e.clientX - r.left) / r.width) * 1024; });
+      sCtx.canvas.addEventListener("mouseleave", () => { specHoverX = null; });
+    }
     function viewWindow() {
       const viewCenter = trackCenter ? currentFreq : (fixedAnchor ?? currentFreq);
       const viewSpan = sdrRate / zoomFactor;
@@ -673,6 +691,41 @@
 
       sCtx.fillStyle = "#05080c";
       sCtx.fillRect(0, 0, 1024, 155);
+      const endHz = startHz + viewSpan;
+      for (const [bLo, bHi, bLbl, bCol] of BAND_PLAN_SEGMENTS) {
+        if (bHi < startHz || bLo > endHz) continue;
+        const sx1 = Math.max(0, ((bLo - startHz) / viewSpan) * 1024);
+        const sx2 = Math.min(1024, ((bHi - startHz) / viewSpan) * 1024);
+        if (sx2 - sx1 < 2) continue;
+        sCtx.fillStyle = bCol + "88";
+        sCtx.fillRect(sx1, 18, sx2 - sx1, 4);
+        if (sx2 - sx1 > 44) {
+          sCtx.fillStyle = bCol;
+          sCtx.font = "bold 9px system-ui, sans-serif";
+          sCtx.textAlign = "left";
+          sCtx.fillText(bLbl, sx1 + 3, 31);
+        }
+      }
+      if (specHoverX !== null && specHoverX >= 0 && specHoverX <= 1024) {
+        const hFreq = Math.round(startHz + (specHoverX / 1024) * viewSpan);
+        const hDb = sampleBinAt(hFreq, bins);
+        const seg = BAND_PLAN_SEGMENTS.find(([lo, hi]) => hFreq >= lo && hFreq <= hi);
+        const hudText = `${formatFreq(hFreq)} MHz  •  ${hDb.toFixed(0)} dBm${seg ? "  •  " + seg[2] : ""}`;
+        sCtx.strokeStyle = "rgba(255,255,255,0.35)";
+        sCtx.setLineDash([3, 3]);
+        sCtx.beginPath(); sCtx.moveTo(specHoverX, 0); sCtx.lineTo(specHoverX, 155); sCtx.stroke();
+        sCtx.setLineDash([]);
+        sCtx.font = "bold 11px ui-monospace, monospace";
+        const boxW = sCtx.measureText(hudText).width + 14;
+        const bx = Math.min(1024 - boxW - 6, Math.max(6, specHoverX + 10));
+        sCtx.fillStyle = "rgba(13, 17, 23, 0.88)";
+        sCtx.fillRect(bx, 22, boxW, 20);
+        sCtx.strokeStyle = "#58a6ff88";
+        sCtx.strokeRect(bx, 22, boxW, 20);
+        sCtx.fillStyle = "#f0f6fc";
+        sCtx.textAlign = "left";
+        sCtx.fillText(hudText, bx + 7, 36);
+      }
 
       const stepOptions = new Array(5000, 10000, 25000, 50000, 100000, 250000, 500000);
       const gridStep = stepOptions.find(s => viewSpan / s <= 10) || 500000;
