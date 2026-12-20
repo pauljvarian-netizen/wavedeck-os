@@ -134,6 +134,7 @@
           <option value="field">Theme: Field Day</option>
           <option value="nixie">Theme: Nixie Tube</option>
         </select>
+        <a href="/?custom=1" target="_blank" style="text-decoration:none;"><button type="button" title="Open Customizable Drag-and-Drop Workspace in New Tab">Custom</button></a>
         <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
         <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
@@ -1338,6 +1339,7 @@ function saveSetupModal() {
     location.reload();
   };
 
+  if (new URLSearchParams(location.search).get("custom") === "1") { document.getElementById("layout-drawer").style.display = "flex"; toggleCustomizeMode(); }
   const saved = JSON.parse(localStorage.getItem("wavedeck_cockpit_layout") || "null");
   if (saved) {
     const colL = document.getElementById("col-left"), colR = document.getElementById("col-right");
