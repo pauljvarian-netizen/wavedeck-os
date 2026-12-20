@@ -3,7 +3,7 @@
 ## Project Overview
 * **Project:** WaveDeck OS — Browser-based amateur radio station cockpit for HF transceivers and SDR panadapters
 * **Repository:** https://github.com/pauljvarian-netizen/wavedeck-os
-* **Current Release / Branch:** `v0.6.0-beta` tagged (`main` ahead with completed Tier 1–3 milestones, ready for `v0.7.0-beta`)
+* **Current Release / Branch:** `v0.7.0-beta` tagged on GitHub (`main` ahead at `a7f9a1e` with Visual Setup Modal, Type-to-Tune HUD, Band-Plan Ribbon, Safe Shutdown, and Layout Customizer)
 * **Primary Test Station:** Linux Mint, Yaesu FTdx10 (USB CAT + Audio CODEC), SDRplay RSP1B (SoapySDR), QLog (UDP logging)
 
 ---
@@ -26,7 +26,11 @@
   * Windows 10/11 community-tested launchers (`launchers/start_wavedeck.bat` and `launchers/start_wavedeck_silent.vbs`)
 * **Browser Cockpit (`ui/`):**
   * **Damped-Needle Analog Telemetry Meter (`ui/analog_meter.js`):** 60 FPS spring-damped S / Power / SWR meter with peak hold and `AUTO / S-METER / POWER / SWR` scale switching
-  * **Themes & Micro-Interactions (`ui/index.html`):** Two-column widescreen layout with *Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, and **Nixie Tube** VFO glass-tube theme, backlit tactile button states, TX beacon pulse animations, and `ui/custom.html` starter faceplate
+  * **Themes, Ergonomics & Safety (`ui/index.html` & `core/setup_manager.py`):**
+    * **Visual Station & Rig Setup Modal (`Setup`):** Auto-opens on first run (`N0CALL`), lists `Hardware-Free Demo Mode (--sim)` first plus all `/rigs` YAML profiles, auto-detects live USB/COM serial ports, and saves to git-ignored `config/station.json`.
+    * **Panadapter Overlays & Direct Entry:** Color-coded `160m–6m` CW/DIGI/SSB band-plan ribbon, live frequency/dBm crosshair HUD, Type-to-Tune direct keypad entry (`Enter` to QSY), and shack hotkeys (`Up/Down` step, `M` mode cycle, `Esc` TX abort).
+    * **Safe Lifecycle:** In-cockpit `Shutdown` button (`bus.shutdown`) + 60-second zero-UI-tab auto-release watchdog so serial/SDR ports never stay locked.
+    * **Themes & Layout:** *Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, and **Nixie Tube** VFO theme; `Layout` drawer with presets (`Standard`, `Contest / SSB`, `Digital / FT8`), column switcher, and card drag-and-drop.
 
 ---
 
@@ -39,8 +43,9 @@
 ---
 
 ## Next Priorities (Tier 4 & Rollout)
-1. **Tag `v0.7.0-beta` & Outreach Follow-Through:**
-   * Optionally tag `v0.7.0-beta` on `main` to bundle today's Tier 1–3 milestones, publish the Facebook group announcement, and monitor QRZ Forums approval/comments.
+1. **UX Polish & Outreach Follow-Through:**
+   * Replace HTML5 card drag-and-drop in `Layout` with intuitive one-click `↑ / ↓ / ⇄` panel-move buttons.
+   * Publish the Facebook group announcement and monitor QRZ Forums approval/comments.
 2. **External Pi/NUC Analog Bridge (Out-of-Core):**
    * Keep vintage/analog transceiver support strictly outside WaveDeck OS core; prototype a standalone Raspberry Pi / NUC hardware bridge that connects as a standard `v1.0` WebSocket client (`ws://127.0.0.1:8765`).
 3. **Long-Term Roadmap & Community Rig Profiles:**

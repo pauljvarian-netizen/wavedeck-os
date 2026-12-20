@@ -81,6 +81,7 @@ Clients (UIs, plugins, external bridges) send flat JSON objects with a required 
 * **`PTT`**: `{ "cmd": "PTT", "tx": true }` *(Assigns `tx_owner` to the requesting socket for watchdog safety)*
 * **`RIG_ACTION`**: `{ "cmd": "RIG_ACTION", "action": "<yaml_write_key>", ...params }` *(Executes a named CAT command defined in `rigs/*.yaml`)*
 * **`PUBLISH`**: `{ "cmd": "PUBLISH", "event": "spot.rf", "data": { ... } }` *(Allows plugins to broadcast normalized events to all connected UIs and loggers)*
+* **`GET_SETUP` / `SAVE_SETUP`**: `{ "cmd": "GET_SETUP" }` / `{ "cmd": "SAVE_SETUP", "config": { ... } }` *(Reads/writes `config/station.json` and scans live serial ports & YAML rig profiles)*
 * **`PING`**: `{ "cmd": "PING" }` *(Keepalive check; returns `PONG`)*
 * **`UI_HELLO`**: `{ "cmd": "UI_HELLO" }` *(Registers browser UI client; triggers 60s auto-release if all UI tabs close)*
 * **`SHUTDOWN`**: `{ "cmd": "SHUTDOWN" }` *(Safely unkeys PTT, stops daemon/plugins, and releases hardware ports)*
