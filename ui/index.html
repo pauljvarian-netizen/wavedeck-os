@@ -129,6 +129,7 @@
           <option value="field">Theme: Field Day</option>
           <option value="nixie">Theme: Nixie Tube</option>
         </select>
+        <a href="/custom.html" style="text-decoration:none;"><button type="button" title="Open Modular Drag-and-Drop Deck">Custom Deck</button></a>
         <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
         <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
@@ -145,7 +146,7 @@
       <label><input type="checkbox" checked onchange="togglePanel('card-plugins', this.checked)"> Digital Decoders</label>
       <label title="Automatically switch transceiver mode (CW-U / DATA-U) when enabling decoders"><input id="auto-rig-mode" type="checkbox" checked> Auto-Rig Mode</label>
       <label title="Automatically tune to the active band watering hole when switching decoder modes"><input id="auto-qsy-mode" type="checkbox"> Auto-QSY</label>
-      <a href="/custom.html" style="margin-left:auto; color:var(--accent); text-decoration:none; font-weight:600;">Open Blank Custom Faceplate →</a>
+      <a href="/custom.html" style="margin-left:auto; color:var(--accent); text-decoration:none; font-weight:600;">Open Modular Custom Deck →</a>
     </div>
     <div class="vfo-row">
       <div><span style="font-size:11px; color:#8b949e;">VFO A</span><div id="vfo-display" class="vfo">14.074.000</div></div>
