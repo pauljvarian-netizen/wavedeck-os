@@ -2,45 +2,227 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>WaveDeck OS — Custom Faceplate Starter</title>
+  <title>WaveDeck OS — Modular Custom Faceplate</title>
   <style>
-    body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; padding: 24px; max-width: 720px; margin: 0 auto; }
-    .box { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 48px; font-weight: 700; color: #58a6ff; }
-    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
-    button:hover { border-color: #58a6ff; }
+    :root { --bg: #0d1117; --card: #161b22; --sub: #0d1117; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --btn: #21262d; --btn-active: #1f6feb; }
+    body.theme-amber { --bg: #120d06; --card: #1d150a; --sub: #120d06; --border: #4a3519; --text: #ffcf70; --muted: #b88b4a; --accent: #ffb020; --btn: #281d0e; --btn-active: #9e6508; }
+    body.theme-nixie { --bg: #0e0906; --card: #19100b; --sub: #120b07; --border: #59361e; --text: #ffd7b3; --muted: #b5845d; --accent: #ff771c; --btn: #261810; --btn-active: #b34200; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 0; padding: 12px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
+    .deck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .deck-grid.cols-1 { grid-template-columns: 1fr; max-width: 960px; margin: 0 auto; }
+    .deck-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 900px) { .deck-grid, .deck-grid.cols-3 { grid-template-columns: 1fr; } }
+    .mod-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; resize: vertical; overflow: auto; min-height: 110px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .mod-card.drag-over { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); }
+    .mod-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 8px; cursor: grab; user-select: none; }
+    .mod-hdr:active { cursor: grabbing; }
+    .vfo { font-family: ui-monospace, monospace; font-size: 42px; font-weight: 700; color: var(--accent); letter-spacing: 2px; cursor: ns-resize; }
+    body.theme-nixie .vfo { text-shadow: 0 0 4px #ffd8a8, 0 0 12px #ff6a00; }
+    .analog-meter-box { background: linear-gradient(180deg, #161b22 0%, #0d1117 100%); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 4px; }
+    .analog-meter-toolbar { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .analog-pill, button, select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    button:hover, select:hover, .analog-pill:hover { border-color: var(--accent); }
+    button.active { background: var(--btn-active); border-color: var(--accent); color: #fff; }
+    #analog-meter-canvas { width: 100%; height: 125px; display: block; border-radius: 6px; }
+    canvas.wf { width: 100%; display: block; background: #05080c; border-radius: 6px; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <strong id="model">WaveDeck OS Custom Overlay</strong>
-      <a href="/" style="color:#58a6ff; text-decoration:none; font-size:13px;">← Back to Main Cockpit</a>
+  <div class="topbar">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <strong id="rig-title" style="color:var(--accent);">WaveDeck OS — Modular Deck</strong>
+      <select id="preset-sel" onchange="applyPreset(this.value)">
+        <option value="custom">Layout: Custom Saved</option>
+        <option value="contest">Preset: Contest / SSB</option>
+        <option value="digital">Preset: Digital / FT8</option>
+        <option value="tablet">Preset: 1-Col Tablet VFO</option>
+      </select>
+      <select id="cols-sel" onchange="setCols(this.value)">
+        <option value="2">2 Columns</option>
+        <option value="3">3 Columns</option>
+        <option value="1">1 Column</option>
+      </select>
+      <select id="theme-sel" onchange="setDeckTheme(this.value)">
+        <option value="default">Theme: Slate</option>
+        <option value="nixie">Theme: Nixie</option>
+        <option value="amber">Theme: Amber</option>
+      </select>
     </div>
-    <div id="vfo" class="vfo">14.074.000</div>
-    <div id="meta" style="color:#8b949e; margin-bottom:12px;">Mode: -- | S-Meter: -- dBm</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button onclick="send({cmd:'SET_FREQ', freq_hz: 14074000})">20m FT8</button>
-      <button onclick="send({cmd:'SET_FREQ', freq_hz: 7074000})">40m FT8</button>
-      <button onclick="send({cmd:'SET_MODE', mode: 'DATA-U'})">DATA-U</button>
-      <button onclick="send({cmd:'SET_MODE', mode: 'USB'})">USB</button>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <button class="active" data-tog="mod-vfo" onclick="toggleMod('mod-vfo', this)">VFO</button>
+      <button class="active" data-tog="mod-meter" onclick="toggleMod('mod-meter', this)">Meter</button>
+      <button class="active" data-tog="mod-pan" onclick="toggleMod('mod-pan', this)">Panadapter</button>
+      <button class="active" data-tog="mod-ctrl" onclick="toggleMod('mod-ctrl', this)">Controls</button>
+      <button class="active" data-tog="mod-dec" onclick="toggleMod('mod-dec', this)">Decodes</button>
+      <a href="/" style="color:var(--accent); text-decoration:none; font-size:12px; font-weight:600; margin-left:6px;">← Standard Cockpit</a>
     </div>
   </div>
-  <p style="font-size:13px; color:#8b949e;">Edit <code>ui/custom.html</code> to build your own dials, meters, or contest dashboard over <code>ws://127.0.0.1:8765</code>.</p>
+  <div id="deck-grid" class="deck-grid">
+    <div id="mod-vfo" class="mod-card" draggable="true">
+      <div class="mod-hdr"><span>⋮⋮ VFO &amp; FREQUENCY (Scroll to step • Click to enter)</span><span id="tx-pill">RX</span></div>
+      <div id="vfo-val" class="vfo" onclick="promptVfo()" onwheel="wheelVfo(event)">14.074.000</div>
+      <div style="display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:4px;">
+        <span id="mode-lbl">Mode: DATA-U</span><span id="pwr-lbl">RF Power: 35 W</span>
+      </div>
+    </div>
 
+    <div id="mod-meter" class="mod-card" draggable="true">
+      <div class="mod-hdr"><span>⋮⋮ ANALOG TELEMETRY METER</span><span>S / PWR / SWR</span></div>
+      <div class="analog-meter-box">
+        <div class="analog-meter-toolbar">
+          <span>DAMPED BALLISTIC NEEDLE</span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="analog-pill" id="analog-scale-btn" onclick="cycleAnalogScale()">Scale: AUTO</button>
+            <button type="button" class="analog-pill" id="analog-peak-btn" onclick="toggleAnalogPeak()">Peak: ON</button>
+          </div>
+        </div>
+        <canvas id="analog-meter-canvas" width="420" height="145"></canvas>
+      </div>
+    </div>
+
+    <div id="mod-pan" class="mod-card" draggable="true">
+      <div class="mod-hdr"><span>⋮⋮ LIVE RF SPECTRUM &amp; WATERFALL (Click to tune)</span><span id="span-lbl">2.00 MHz</span></div>
+      <canvas id="c-spec" class="wf" width="1024" height="120" onclick="clickTune(event)"></canvas>
+      <canvas id="c-wf" class="wf" width="1024" height="140" style="margin-top:4px;" onclick="clickTune(event)"></canvas>
+    </div>
+
+    <div id="mod-ctrl" class="mod-card" draggable="true">
+      <div class="mod-hdr"><span>⋮⋮ BAND &amp; MODE DECK</span><span>QUICK QSY</span></div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+        <button onclick="qsy(3573000)">80m</button><button onclick="qsy(7074000)">40m</button>
+        <button onclick="qsy(10136000)">30m</button><button onclick="qsy(14074000)">20m</button>
+        <button onclick="qsy(18100000)">17m</button><button onclick="qsy(21074000)">15m</button>
+        <button onclick="qsy(28074000)">10m</button><button onclick="qsy(50313000)">6m</button>
+      </div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button onclick="setM('LSB')">LSB</button><button onclick="setM('USB')">USB</button>
+        <button onclick="setM('DATA-U')">DATA-U</button><button onclick="setM('CW-U')">CW-U</button>
+        <button onclick="send({cmd:'RIG_ACTION', action:'vfo_swap'})">A↔B</button>
+        <button onclick="send({cmd:'RIG_ACTION', action:'atu_tune'})">ATU Tune</button>
+      </div>
+    </div>
+
+    <div id="mod-dec" class="mod-card" draggable="true">
+      <div class="mod-hdr"><span>⋮⋮ LIVE DECODER &amp; SPOT STREAM</span><button onclick="document.getElementById('dec-log').textContent=''">Clear</button></div>
+      <pre id="dec-log" style="margin:0; height:145px; overflow-y:auto; font-size:11px; color:#7ee787; background:var(--sub); padding:6px; border-radius:6px;"></pre>
+    </div>
+  </div>
+  <script src="analog_meter.js"></script>
   <script>
+    const grid = document.getElementById("deck-grid");
+    let curHz = 14074000, sdrCenter = 14074000, sdrRate = 2000000, dragEl = null;
+    const sCtx = document.getElementById("c-spec").getContext("2d");
+    const wCtx = document.getElementById("c-wf").getContext("2d");
+    wCtx.fillStyle = "#05080c"; wCtx.fillRect(0, 0, 1024, 140);
+
+    function saveDeckState() {
+      const order = Array.from(grid.children).map(c => c.id);
+      const hidden = Array.from(grid.children).filter(c => c.style.display === "none").map(c => c.id);
+      localStorage.setItem("wavedeck_custom_deck", JSON.stringify({ order, hidden, cols: document.getElementById("cols-sel").value, theme: document.getElementById("theme-sel").value }));
+    }
+    function setCols(c) { grid.className = "deck-grid cols-" + c; document.getElementById("cols-sel").value = c; saveDeckState(); }
+    function setDeckTheme(t) { document.body.className = t === "default" ? "" : "theme-" + t; document.getElementById("theme-sel").value = t; saveDeckState(); }
+    function toggleMod(id, btn) {
+      const el = document.getElementById(id);
+      const show = el.style.display === "none";
+      el.style.display = show ? "block" : "none";
+      if (btn) btn.classList.toggle("active", show);
+      saveDeckState();
+    }
+    function applyPreset(name) {
+      if (name === "custom") return;
+      const presets = {
+        contest: { cols: "2", order: ["mod-vfo", "mod-meter", "mod-pan", "mod-ctrl", "mod-dec"], hidden: ["mod-dec"] },
+        digital: { cols: "2", order: ["mod-vfo", "mod-dec", "mod-pan", "mod-ctrl", "mod-meter"], hidden: ["mod-meter"] },
+        tablet:  { cols: "1", order: ["mod-vfo", "mod-meter", "mod-ctrl", "mod-pan", "mod-dec"], hidden: ["mod-pan", "mod-dec"] }
+      };
+      const p = presets[name]; if (!p) return;
+      p.order.forEach(id => grid.appendChild(document.getElementById(id)));
+      Array.from(grid.children).forEach(el => {
+        const vis = !p.hidden.includes(el.id);
+        el.style.display = vis ? "block" : "none";
+        const b = document.querySelector(`[data-tog="${el.id}"]`);
+        if (b) b.classList.toggle("active", vis);
+      });
+      setCols(p.cols);
+    }
+
+    grid.querySelectorAll(".mod-card").forEach(card => {
+      card.addEventListener("dragstart", () => { dragEl = card; card.style.opacity = "0.5"; });
+      card.addEventListener("dragend", () => { card.style.opacity = "1"; grid.querySelectorAll(".mod-card").forEach(c => c.classList.remove("drag-over")); saveDeckState(); });
+      card.addEventListener("dragover", e => { e.preventDefault(); if (card !== dragEl) card.classList.add("drag-over"); });
+      card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+      card.addEventListener("drop", e => {
+        e.preventDefault(); card.classList.remove("drag-over");
+        if (dragEl && dragEl !== card) {
+          const kids = Array.from(grid.children);
+          grid.insertBefore(dragEl, kids.indexOf(dragEl) < kids.indexOf(card) ? card.nextSibling : card);
+        }
+      });
+    });
+
+    const saved = JSON.parse(localStorage.getItem("wavedeck_custom_deck") || "null");
+    if (saved) {
+      (saved.order || []).forEach(id => { const el = document.getElementById(id); if (el) grid.appendChild(el); });
+      Array.from(grid.children).forEach(el => {
+        const vis = !(saved.hidden || []).includes(el.id);
+        el.style.display = vis ? "block" : "none";
+        const b = document.querySelector(`[data-tog="${el.id}"]`);
+        if (b) b.classList.toggle("active", vis);
+      });
+      if (saved.cols) setCols(saved.cols);
+      if (saved.theme) setDeckTheme(saved.theme);
+    }
+
     const ws = new WebSocket("ws://127.0.0.1:8765");
     ws.binaryType = "arraybuffer";
-    const send = (obj) => ws.readyState === 1 && ws.send(JSON.stringify(obj));
+    const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+    const qsy = (hz) => send({ cmd: "SET_FREQ", freq_hz: hz });
+    const setM = (mode) => send({ cmd: "SET_MODE", mode });
+    const fmt = (hz) => { const s = String(Math.round(hz)).padStart(9, "0"); return `${Number(s.slice(0,3))}.${s.slice(3,6)}.${s.slice(6,9)}`; };
+    function wheelVfo(e) { e.preventDefault(); qsy(curHz + (e.deltaY < 0 ? 500 : -500)); }
+    function promptVfo() { const v = prompt("Frequency (MHz or Hz):", (curHz/1e6).toFixed(6)); if (v && Number(v) > 0) qsy(Number(v) < 1000 ? Math.round(Number(v)*1e6) : Math.round(Number(v))); }
+    function clickTune(e) { const r = e.target.getBoundingClientRect(); qsy(Math.round((sdrCenter - sdrRate/2) + ((e.clientX - r.left)/r.width)*sdrRate)); }
+
+    ws.onopen = () => send({ cmd: "UI_HELLO" });
     ws.onmessage = (ev) => {
-      if (typeof ev.data !== "string") return;
-      const msg = JSON.parse(ev.data);
-      if (msg.event === "rig.state") {
-        const d = msg.data;
-        document.getElementById("model").textContent = d.model;
-        document.getElementById("vfo").textContent = (d.freq_hz / 1e6).toFixed(6).replace(".", ".");
-        document.getElementById("meta").textContent = `Mode: ${d.mode} | S-Meter: ${d.s_meter_dbm} dBm`;
+      if (typeof ev.data === "string") {
+        const msg = JSON.parse(ev.data);
+        if (msg.event === "rig.state") {
+          const d = msg.data; curHz = d.freq_hz;
+          document.getElementById("rig-title").textContent = `${d.model} — Custom Deck`;
+          document.getElementById("vfo-val").textContent = fmt(d.freq_hz);
+          document.getElementById("mode-lbl").textContent = `Mode: ${d.mode}`;
+          document.getElementById("pwr-lbl").textContent = `RF Power: ${d.rf_power} W`;
+          document.getElementById("tx-pill").textContent = d.tx ? "TX ON" : "RX";
+          const poW = (d.tx && d.po_raw > 0) ? Math.round(Math.pow(d.po_raw / 255, 0.65) * 105) : 0;
+          const swr = (d.tx && d.swr_raw > 0) ? (1.0 + Math.pow(d.swr_raw / 255, 1.5) * 4.0) : 1.0;
+          if (window.updateAnalogMeter) window.updateAnalogMeter({ tx: Boolean(d.tx), sDbm: Number(d.s_meter_dbm ?? -127), poWatts: poW, swr, alcRaw: Number(d.alc_raw ?? 0) });
+        } else if (msg.event === "modem.decode") {
+          const box = document.getElementById("dec-log");
+          box.textContent += `[${msg.data.protocol}] ${msg.data.text}\n`;
+          box.scrollTop = box.scrollHeight;
+        }
+        return;
       }
+      const dv = new DataView(ev.data);
+      if (dv.getUint32(0, true) === 0x41554430 || ev.data.byteLength < 12 + 256*4) return;
+      sdrCenter = dv.getFloat64(0, true); sdrRate = dv.getUint32(8, true);
+      const bins = new Float32Array(ev.data, 12);
+      sCtx.fillStyle = "#05080c"; sCtx.fillRect(0, 0, 1024, 120);
+      sCtx.strokeStyle = "#58a6ff"; sCtx.beginPath();
+      const row = wCtx.createImageData(1024, 1);
+      for (let x = 0; x < 1024; x++) {
+        const b = bins[Math.floor((x / 1024) * bins.length)];
+        const norm = Math.max(0, Math.min(1, (b + 125) / 70));
+        const y = 120 - norm * 115;
+        x === 0 ? sCtx.moveTo(x, y) : sCtx.lineTo(x, y);
+        row.data[x*4] = Math.round(norm * 255); row.data[x*4+1] = Math.round(norm * 190); row.data[x*4+2] = Math.round(60 + (1-norm)*180); row.data[x*4+3] = 255;
+      }
+      sCtx.stroke();
+      wCtx.drawImage(wCtx.canvas, 0, 0, 1024, 139, 0, 1, 1024, 139);
+      wCtx.putImageData(row, 0, 0);
     };
   </script>
 </body>
