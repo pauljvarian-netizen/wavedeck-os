@@ -1,0 +1,16 @@
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Icom
+  model: IC-705
+  id: icom-ic705
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "A4"
+
+capabilities:
+  freq_max_hz: 470000000
+  max_power_watts: 10

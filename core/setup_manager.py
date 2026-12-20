@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-import yaml
+from rig_loader import load_rig_profile
 
 try:
     from serial.tools import list_ports
@@ -53,7 +53,7 @@ def scan_rigs() -> List[Dict[str, str]]:
     for p in sorted(RIGS_DIR.glob("*.yaml")):
         label = p.stem.upper()
         try:
-            doc = yaml.safe_load(p.read_text()) or {}
+            doc = load_rig_profile(p)
             meta = doc.get("meta", {})
             mfg = meta.get("manufacturer", "")
             mdl = meta.get("model", "")

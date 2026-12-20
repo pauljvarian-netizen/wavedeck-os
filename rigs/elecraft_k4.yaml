@@ -1,0 +1,35 @@
+extends: "base/kenwood_ascii_11digit.yaml"
+
+meta:
+  manufacturer: Elecraft
+  model: K4
+  id: elecraft-k4
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+capabilities:
+  freq_min_hz: 100000
+  freq_max_hz: 54000000
+  min_power_watts: 0
+  max_power_watts: 100
+  dual_receiver: true
+  if_output: true
+
+modes:
+  LSB: "1"
+  USB: "2"
+  CW-U: "3"
+  FM: "4"
+  AM: "5"
+  DATA-U: "6"
+  CW-L: "7"
+  DATA-L: "9"
+
+commands:
+  read:
+    mode_main:
+      send: "MD;"
+      match: "^MD([1-9]);$"
+  write:
+    set_mode_main: "MD{mode_code};"

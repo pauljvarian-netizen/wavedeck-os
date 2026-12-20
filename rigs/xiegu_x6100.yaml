@@ -1,0 +1,21 @@
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Xiegu
+  model: X6100
+  id: xiegu-x6100
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "70"
+  baud_rate: 19200
+  timeout_ms: 300
+
+capabilities:
+  freq_min_hz: 500000
+  freq_max_hz: 54000000
+  min_power_watts: 1
+  max_power_watts: 10
+  if_output: true

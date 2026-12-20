@@ -1,0 +1,29 @@
+extends: "base/kenwood_ascii_11digit.yaml"
+
+meta:
+  manufacturer: Kenwood
+  model: TS-590SG
+  id: kenwood-ts590sg
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+modes:
+  LSB: "1"
+  USB: "2"
+  CW-U: "3"
+  FM: "4"
+  AM: "5"
+  RTTY-L: "6"
+  CW-L: "7"
+  RTTY-U: "9"
+  DATA-L: "1"
+  DATA-U: "2"
+
+commands:
+  read:
+    mode_main:
+      send: "MD;"
+      match: "^MD([1-9]);$"
+  write:
+    set_mode_main: "MD{mode_code};"

@@ -1,0 +1,19 @@
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Icom
+  model: IC-9700
+  id: icom-ic9700
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "A2"
+
+capabilities:
+  freq_min_hz: 144000000
+  freq_max_hz: 1300000000
+  min_power_watts: 1
+  max_power_watts: 100
+  dual_receiver: true

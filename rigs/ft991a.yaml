@@ -1,0 +1,15 @@
+extends: "base/yaesu_ascii_8digit.yaml"
+
+meta:
+  manufacturer: Yaesu
+  model: FT-991A
+  id: yaesu-ft991a
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 470000000
+  min_power_watts: 5
+  max_power_watts: 100

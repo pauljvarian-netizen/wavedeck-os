@@ -1,0 +1,19 @@
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Icom
+  model: IC-7610
+  id: icom-ic7610
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "98"
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 60000000
+  min_power_watts: 1
+  max_power_watts: 100
+  dual_receiver: true

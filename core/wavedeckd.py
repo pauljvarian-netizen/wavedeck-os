@@ -23,6 +23,7 @@ import yaml
 from audio_engine import AudioEngine
 from rigctl_bridge import RigctlBridge
 from sdr_engine import SDREngine
+from rig_loader import load_rig_profile
 from setup_manager import get_setup_payload, load_station_config, save_station_config
 
 logging.basicConfig(
@@ -36,8 +37,7 @@ class RigDriver:
     """Translates normalized WaveDeck intents using a YAML rig profile."""
 
     def __init__(self, profile_path: Path, port_override: Optional[str] = None, sim: bool = False, trace_file: Optional[Path] = None):
-        with open(profile_path, "r", encoding="utf-8") as f:
-            self.profile: Dict[str, Any] = yaml.safe_load(f)
+        self.profile: Dict[str, Any] = load_rig_profile(profile_path)
 
         self.meta = self.profile["meta"]
         self.transport = self.profile["transport"]

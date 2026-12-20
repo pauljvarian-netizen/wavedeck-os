@@ -1,0 +1,16 @@
+extends: "base/yaesu_ascii_9digit.yaml"
+
+meta:
+  manufacturer: Yaesu
+  model: FTdx101MP
+  id: yaesu-ftdx101mp
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 75000000
+  min_power_watts: 5
+  max_power_watts: 200
+  dual_receiver: true

@@ -1,0 +1,19 @@
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Icom
+  model: IC-7000
+  id: icom-ic7000
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "70"
+  baud_rate: 19200
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 470000000
+  min_power_watts: 1
+  max_power_watts: 100
