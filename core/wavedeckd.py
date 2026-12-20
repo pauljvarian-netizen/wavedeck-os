@@ -376,6 +376,8 @@ class WaveDeckDaemon:
                         self.sdr.set_center_freq(new_f)
                 elif cmd == "SET_MODE" and "mode" in msg:
                     self.driver.set_mode(str(msg["mode"]))
+                elif cmd == "SET_SDR_GAIN" and "gain_db" in msg and self.sdr:
+                    self.sdr.set_gain(float(msg["gain_db"]), persist=True)
                 elif cmd == "PTT" and "tx" in msg:
                     want_tx = bool(msg["tx"])
                     if self.sdr:
@@ -415,6 +417,8 @@ class WaveDeckDaemon:
             if self.sdr:
                 self.sdr.set_center_freq(state["freq_hz"])
                 self.sdr.tx_muted = bool(state.get("tx", False))
+                state["sdr_gain_db"] = self.sdr.gain_db
+                state["sdr_band"] = self.sdr.current_band
             await self.broadcast_json("rig.state", state)
             await asyncio.sleep(0.15)
 

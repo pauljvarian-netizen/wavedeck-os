@@ -19,3 +19,4 @@ Thumbs.db
 
 # Runtime logs
 *.log
+rigs/sdr_band_memory.json

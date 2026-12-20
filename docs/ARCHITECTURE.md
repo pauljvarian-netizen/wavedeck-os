@@ -76,6 +76,7 @@ Clients (UIs, plugins, external bridges) send flat JSON objects with a required 
 
 * **`SET_FREQ`**: `{ "cmd": "SET_FREQ", "freq_hz": 14074000 }`
 * **`SET_MODE`**: `{ "cmd": "SET_MODE", "mode": "USB" }`
+* **`SET_SDR_GAIN`**: `{ "cmd": "SET_SDR_GAIN", "gain_db": 38.0 }` *(Updates SDR RF gain and persists per amateur band)*
 * **`PTT`**: `{ "cmd": "PTT", "tx": true }` *(Assigns `tx_owner` to the requesting socket for watchdog safety)*
 * **`RIG_ACTION`**: `{ "cmd": "RIG_ACTION", "action": "<yaml_write_key>", ...params }` *(Executes a named CAT command defined in `rigs/*.yaml`)*
 * **`PUBLISH`**: `{ "cmd": "PUBLISH", "event": "spot.rf", "data": { ... } }` *(Allows plugins to broadcast normalized events to all connected UIs and loggers)*

@@ -24,6 +24,11 @@
     .vfo-digit { border-radius: 4px; padding: 0 1px; transition: background 0.1s; }
     .vfo-digit:hover { background: #1f6feb44; color: #fff; }
     .vfo-b { font-family: ui-monospace, monospace; font-size: 20px; color: var(--muted); }
+    .analog-meter-box { background: linear-gradient(180deg, #161b22 0%, #0d1117 100%); border: 1px solid #30363d; border-radius: 10px; padding: 6px 8px 4px; margin: 6px 0 8px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.65); }
+    .analog-meter-toolbar { display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #8b949e; margin-bottom: 3px; }
+    .analog-pill { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; padding: 1px 6px; font-size: 10px; cursor: pointer; }
+    .analog-pill:hover { border-color: #58a6ff; color: #fff; }
+    #analog-meter-canvas { width: 100%; height: 118px; display: block; border-radius: 6px; }
     .meter-wrap { background: #0d1117; border-radius: 6px; height: 10px; overflow: hidden; border: 1px solid #30363d; margin: 5px 0 12px; }
     .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea043, #d29922, #f85149); transition: width 0.1s; }
     button, select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
@@ -86,6 +91,16 @@
         <button onclick="rigAction('vfo_a_to_b')">A=B</button>
         <button onclick="rigAction('atu_tune')">ATU Tune</button>
       </div>
+    </div>
+    <div id="analog-meter-container" class="analog-meter-box">
+      <div class="analog-meter-toolbar">
+        <span>ANALOG TELEMETRY • AUTO (RX/TX)</span>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="analog-pill" id="analog-scale-btn" onclick="cycleAnalogScale()">Scale: AUTO</button>
+          <button type="button" class="analog-pill" id="analog-peak-btn" onclick="toggleAnalogPeak()">Peak: ON</button>
+        </div>
+      </div>
+      <canvas id="analog-meter-canvas" width="420" height="145"></canvas>
     </div>
     <div class="row" style="font-size:12px; color:#8b949e;">
       <span id="meter-label">S-Meter (RX)</span>
@@ -217,8 +232,8 @@
         </select>
       </div>
       <div class="ctrl-item">
-        <label><span>SDR RF Gain</span><span id="gain-val">38 dB</span></label>
-        <input id="gain-slider" type="range" min="0" max="55" value="38" oninput="updateGain(this.value)" />
+        <label><span>SDR RF Gain (<span id="sdr-band-lbl">20m</span>)</span><span id="gain-val">38 dB</span></label>
+        <input id="gain-slider" type="range" min="0" max="60" value="38" oninput="updateGain(this.value)" />
       </div>
       <div class="ctrl-item">
         <label><span>Noise Floor</span><span id="floor-val">-122 dB</span></label>
@@ -819,6 +834,7 @@
       document.getElementById("alc-bar").style.width = d.tx ? `${Math.min(100, (d.alc_raw / 255) * 100)}%` : "0%";
       document.getElementById("swr-val").textContent = swrNum;
       document.getElementById("swr-bar").style.width = d.tx ? `${Math.min(100, (d.swr_raw / 255) * 100)}%` : "0%";
+      if (window.updateAnalogMeter) { window.updateAnalogMeter({ tx: Boolean(d.tx), sDbm: Number(d.s_meter_dbm ?? -127), poWatts: Number(poW ?? 0), swr: Number(swrNum ?? 1.0), alcRaw: Number(d.alc_raw ?? 0) }); }
 
       if (document.activeElement.id !== "pwr-slider") {
         document.getElementById("pwr-slider").value = d.rf_power;
@@ -831,6 +847,13 @@
       if (document.activeElement.id !== "rfg-slider") {
         document.getElementById("rfg-slider").value = d.rf_gain;
         document.getElementById("rfg-val").textContent = d.rf_gain;
+      }
+      if (d.sdr_band) {
+        document.getElementById("sdr-band-lbl").textContent = d.sdr_band;
+      }
+      if (d.sdr_gain_db !== undefined && document.activeElement.id !== "gain-slider") {
+        document.getElementById("gain-slider").value = Math.round(d.sdr_gain_db);
+        document.getElementById("gain-val").textContent = `${Math.round(d.sdr_gain_db)} dB`;
       }
 
       document.getElementById("nb-btn").classList.toggle("active", Boolean(d.nb));
@@ -866,7 +889,7 @@
     function setZoom(z) { zoomFactor = z; resetPeak(); }
     function updateGain(val) {
       document.getElementById("gain-val").textContent = `${val} dB`;
-      ws.send(JSON.stringify({ cmd: "SET_SDR", gain_db: Number(val) }));
+      ws.send(JSON.stringify({ cmd: "SET_SDR_GAIN", gain_db: Number(val) }));
     }
     function updateLevels() {
       floorDb = Number(document.getElementById("floor-slider").value);
@@ -932,5 +955,6 @@
       applyTheme(savedTheme);
     }
   </script>
+<script src="analog_meter.js"></script>
 </body>
 </html>
