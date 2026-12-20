@@ -129,6 +129,7 @@
           <option value="field">Theme: Field Day</option>
           <option value="nixie">Theme: Nixie Tube</option>
         </select>
+        <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
         <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
@@ -810,6 +811,7 @@
 
     ws.onopen = () => {
       ws.send(JSON.stringify({ cmd: "UI_HELLO" }));
+      ws.send(JSON.stringify({ cmd: "GET_SETUP" }));
       const wsSel = document.getElementById("wsjt-sel");
       if (wsSel && spotsEnabled) { wsSel.value = "FT8"; wsSel.classList.add("active"); }
       const dbx = document.getElementById("decode-box"); if (dbx && !dbx.textContent) dbx.textContent = "[WaveDeck Decoder Connected — Listening...]\n";
@@ -849,6 +851,14 @@
         return;
       }
       if (msg.event === "bus.shutdown") { window.wavedeckShutDown = true; document.body.innerHTML = "<div style='display:flex;height:100vh;align-items:center;justify-content:center;font-family:system-ui;color:#e6edf3;background:#0d1117;text-align:center;'><div><h2 style='color:#3fb950;'>WaveDeck OS Safely Shut Down</h2><p style='color:#8b949e;'>Serial CAT and SDR ports have been released. You may close this tab.</p></div></div>"; return; }
+      if (msg.event === "setup.info") { populateSetupModal(msg.data); return; }
+      if (msg.event === "setup.saved") {
+        const c = msg.data.config || {};
+        if (c.callsign) { document.getElementById("my-call").value = c.callsign; localStorage.setItem("wavedeck_mycall", c.callsign); }
+        if (c.grid) { document.getElementById("my-grid").value = c.grid; localStorage.setItem("wavedeck_mygrid", c.grid); }
+        document.getElementById("set-status").textContent = "Saved! Callsign & grid applied immediately (restart WaveDeck OS to apply new serial/SDR hardware).";
+        return;
+      }
       if (msg.event === "qlog.logged") {
         const st = document.getElementById("qlog-status");
         st.textContent = `✓ Logged ${msg.data.call}`;
@@ -1162,5 +1172,68 @@
 })();
 </script>
 
+<div id="setup-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9998; align-items:center; justify-content:center;">
+  <div style="background:var(--card); border:1px solid var(--accent); border-radius:12px; padding:18px; width:min(440px, 92vw); box-shadow:0 12px 36px rgba(0,0,0,0.85);">
+    <div class="row" style="margin-bottom:10px;"><strong style="font-size:15px; color:var(--accent);">WaveDeck OS — Station &amp; Rig Setup</strong><button onclick="closeSetupModal()">✕</button></div>
+    <div style="display:flex; flex-direction:column; gap:10px; font-size:12px;">
+      <label>Transceiver Profile<select id="set-rig" onchange="onRigSelectChange()" style="width:100%; margin-top:3px;"></select></label>
+      <label>Serial / COM Port<select id="set-port" style="width:100%; margin-top:3px;"></select></label>
+      <label>SDR Panadapter Driver<select id="set-sdr" style="width:100%; margin-top:3px;"><option value="sdrplay">SDRplay (RSP1B / RSPdx / RSP1A)</option><option value="rtlsdr">RTL-SDR (USB Dongle)</option><option value="none">None (Transceiver CAT &amp; Audio Only)</option></select></label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <label>Station Callsign<input id="set-call" type="text" maxlength="12" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
+        <label>Grid Square<input id="set-grid" type="text" maxlength="6" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
+      </div>
+      <div id="set-status" style="color:#3fb950; font-size:11px; min-height:15px;"></div>
+      <div class="row" style="justify-content:flex-end; gap:8px;">
+        <button onclick="closeSetupModal()">Cancel</button>
+        <button onclick="saveSetupModal()" style="background:var(--btn-active); border-color:var(--accent); color:#fff;">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function openSetupModal() {
+  document.getElementById("set-status").textContent = "";
+  document.getElementById("setup-modal").style.display = "flex";
+  ws.send(JSON.stringify({ cmd: "GET_SETUP" }));
+}
+function closeSetupModal() { document.getElementById("setup-modal").style.display = "none"; }
+function populateSetupModal(info) {
+  const cfg = info.config || {};
+  const rigSel = document.getElementById("set-rig");
+  const demoOpt = '<option value="__SIM__">Hardware-Free Demo Mode (--sim)</option>';
+  rigSel.innerHTML = demoOpt + (info.rigs || []).map(r => `<option value="${r.path}">${r.label} (${r.path})</option>`).join("");
+  rigSel.value = (cfg.sim_mode || !info.configured) ? "__SIM__" : (cfg.rig_profile || "rigs/ftdx10.yaml");
+  onRigSelectChange();
+  const portSel = document.getElementById("set-port");
+  const portOpts = ['<option value="">Auto / YAML Default Port</option>'].concat((info.ports || []).map(pt => `<option value="${pt.device}">${pt.label}</option>`));
+  if (cfg.serial_port && !(info.ports || []).some(pt => pt.device === cfg.serial_port)) portOpts.push(`<option value="${cfg.serial_port}">${cfg.serial_port} (Saved)</option>`);
+  portSel.innerHTML = portOpts.join("");
+  portSel.value = cfg.serial_port || "";
+  document.getElementById("set-sdr").value = cfg.sdr_driver || "sdrplay";
+  document.getElementById("set-call").value = (cfg.callsign && cfg.callsign !== "N0CALL") ? cfg.callsign : (document.getElementById("my-call").value || "N0CALL");
+  document.getElementById("set-grid").value = (cfg.grid && cfg.grid !== "FN31") ? cfg.grid : (document.getElementById("my-grid").value || "FN31");
+  if (!info.configured && (document.getElementById("my-call").value || "N0CALL") === "N0CALL") {
+    document.getElementById("setup-modal").style.display = "flex";
+  }
+}
+function onRigSelectChange() {
+  const isSim = document.getElementById("set-rig").value === "__SIM__";
+  document.getElementById("set-port").disabled = isSim;
+  document.getElementById("set-sdr").disabled = isSim;
+}
+function saveSetupModal() {
+  const rigVal = document.getElementById("set-rig").value;
+  const isSim = rigVal === "__SIM__";
+  ws.send(JSON.stringify({ cmd: "SAVE_SETUP", config: {
+    rig_profile: isSim ? "rigs/ftdx10.yaml" : rigVal,
+    serial_port: document.getElementById("set-port").value,
+    sdr_driver: document.getElementById("set-sdr").value,
+    callsign: document.getElementById("set-call").value,
+    grid: document.getElementById("set-grid").value,
+    sim_mode: isSim
+  }}));
+}
+</script>
 </body>
 </html>

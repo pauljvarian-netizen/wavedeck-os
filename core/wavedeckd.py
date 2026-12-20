@@ -4,6 +4,7 @@
 import argparse
 import asyncio
 import json
+import sys
 import logging
 import math
 import re
@@ -22,6 +23,7 @@ import yaml
 from audio_engine import AudioEngine
 from rigctl_bridge import RigctlBridge
 from sdr_engine import SDREngine
+from setup_manager import get_setup_payload, load_station_config, save_station_config
 
 logging.basicConfig(
     level=logging.INFO,
@@ -406,6 +408,11 @@ class WaveDeckDaemon:
                     await self.broadcast_json("bus.shutdown", {"reason": "user"})
                     if self._stop_event: self._stop_event.set()
                     return
+                elif cmd == "GET_SETUP":
+                    await ws.send(json.dumps({"v": 1, "event": "setup.info", "data": get_setup_payload()}))
+                elif cmd == "SAVE_SETUP" and "config" in msg:
+                    saved = save_station_config(msg["config"])
+                    await self.broadcast_json("setup.saved", {"config": saved})
                 elif cmd == "PING":
                     await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
         except websockets.exceptions.ConnectionClosed:
@@ -510,6 +517,18 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="WebSocket bind host")
     parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket bind port")
     args = parser.parse_args()
+    saved_cfg = load_station_config()
+    if "--rig" not in sys.argv and saved_cfg.get("rig_profile"):
+        args.rig = saved_cfg["rig_profile"]
+    if "--port" not in sys.argv and saved_cfg.get("serial_port"):
+        args.port = saved_cfg["serial_port"]
+    if "--sim" not in sys.argv and saved_cfg.get("sim_mode"):
+        args.sim = True
+    if "--sdr-driver" not in sys.argv and saved_cfg.get("sdr_driver"):
+        if saved_cfg["sdr_driver"] == "none":
+            args.no_sdr = True
+        else:
+            args.sdr_driver = saved_cfg["sdr_driver"]
 
     trace_path = Path(args.trace) if args.trace else None
     driver = RigDriver(Path(args.rig), port_override=args.port, sim=args.sim, trace_file=trace_path)
