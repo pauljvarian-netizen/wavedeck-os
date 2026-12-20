@@ -1093,5 +1093,74 @@
     }
   </script>
 <script src="analog_meter.js"></script>
+<div id="tune-hud" style="display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:9999; background:rgba(13,17,23,0.95); border:2px solid var(--accent); border-radius:10px; padding:10px 18px; box-shadow:0 8px 28px rgba(0,0,0,0.85), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); font-family:ui-monospace,monospace; text-align:center;">
+  <div style="font-size:10px; color:#8b949e; letter-spacing:0.8px; margin-bottom:3px;">DIRECT VFO ENTRY • ENTER TO QSY • ESC TO CANCEL</div>
+  <div id="tune-hud-val" style="font-size:28px; font-weight:700; color:var(--accent);">14.074.000 MHz</div>
+</div>
+<script>
+(() => {
+  let buf = "";
+  const hud = document.getElementById("tune-hud");
+  const valEl = document.getElementById("tune-hud-val");
+  const modeCycle = ["USB", "LSB", "DATA-U", "CW-U", "AM", "FM"];
+
+  function parseEntryHz(raw) {
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    if (raw.includes(".")) return Math.round(num * 1e6);
+    if (num < 100) return Math.round(num * 1e6);       // e.g. 14 -> 14.000 MHz
+    if (num < 100000) return Math.round(num * 1e3);    // e.g. 14074 -> 14.074 MHz, 7185 -> 7.185 MHz
+    return Math.round(num);                            // e.g. 14074500 -> exact Hz
+  }
+
+  function renderHud() {
+    if (!buf) { hud.style.display = "none"; return; }
+    const hz = parseEntryHz(buf);
+    valEl.textContent = hz ? `${buf}  →  ${formatFreq(hz)} MHz` : buf;
+    hud.style.display = "block";
+  }
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.altKey || e.metaKey) return;
+
+    if (e.key === "Escape") {
+      if (buf) { buf = ""; renderHud(); e.preventDefault(); return; }
+      if (typeof rigState !== "undefined" && rigState.tx) { sendCmd({ cmd: "PTT", tx: false }); }
+      return;
+    }
+    if ((e.key >= "0" && e.key <= "9") || (e.key === "." && !buf.includes("."))) {
+      if (buf.length < 10) { buf += e.key; renderHud(); }
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "Backspace" && buf) {
+      buf = buf.slice(0, -1);
+      renderHud();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "Enter" && buf) {
+      const hz = parseEntryHz(buf);
+      buf = ""; renderHud();
+      if (hz && hz >= 30000 && hz <= 75000000) sendCmd({ cmd: "SET_FREQ", freq_hz: hz });
+      e.preventDefault();
+      return;
+    }
+    if (buf) return;
+
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const step = e.shiftKey ? 1000 : 100;
+      stepFreq(e.key === "ArrowUp" ? step : -step);
+      e.preventDefault();
+    } else if (e.key === "m" || e.key === "M") {
+      const idx = modeCycle.indexOf(currentMode);
+      setMode(modeCycle[(idx + 1) % modeCycle.length]);
+      e.preventDefault();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
