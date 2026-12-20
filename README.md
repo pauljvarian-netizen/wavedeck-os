@@ -38,11 +38,16 @@ WaveDeck OS keeps its core lightweight and self-contained by separating **embedd
   * **WSJT-X (`plugins/wsjtx_spots.py`):** Optional UDP spot bridge if you run external WSJT-X for FT8/FT4 transmitting.
 
 ## Supported Radio Profiles (`/rigs`)
-* **Yaesu FTdx10 (`rigs/ftdx10.yaml`)** — Verified on hardware (ASCII CAT, `38400` baud)
-* **Yaesu FT-710 (`rigs/ft710.yaml`)** — ASCII CAT (`38400` baud)
-* **Kenwood TS-890S (`rigs/ts890s.yaml`)** — ASCII CAT (`115200` baud, 11-digit VFO)
-* **Icom IC-7300 (`rigs/ic7300.yaml`)** — Native binary CI-V hex (`115200` baud, address `0x94`)
-* **Xiegu G90 (`rigs/g90.yaml`)** — Native binary CI-V hex (`19200` baud, address `0x70`)
+WaveDeck OS ships with **4 master wire-protocol bases** (`rigs/base/`) and **19 transceiver profiles** built directly from official manufacturer CAT reference manuals (`verified on hardware` marked where bench-tested):
+
+| Manufacturer | Supported Models | Protocol Base | Notes |
+| :--- | :--- | :--- | :--- |
+| **Yaesu** | **FTdx10** *(Hardware-Verified)*, **FT-710**, **FTdx101D**, **FTdx101MP** | `base/yaesu_ascii_9digit.yaml` | 9-digit ASCII CAT (`38400` baud, 200W & dual-RX on 101MP) |
+| **Yaesu** | **FT-991A**, **FT-891** | `base/yaesu_ascii_8digit.yaml` | 8-digit ASCII CAT (`38400` baud, HF–70cm on FT-991A) |
+| **Icom** | **IC-7300** (`0x94`), **IC-705** (`0xA4`), **IC-7610** (`0x98`), **IC-9700** (`0xA2`), **IC-7100** (`0x88`), **IC-7000** (`0x70`) | `base/icom_civ_standard.yaml` | Native binary CI-V hex with automatic `{civ}` address expansion |
+| **Kenwood** | **TS-890S**, **TS-590SG** | `base/kenwood_ascii_11digit.yaml` | 11-digit ASCII CAT (`115200` baud) |
+| **Elecraft** | **K4**, **K3S** | `base/kenwood_ascii_11digit.yaml` | 11-digit ASCII CAT with Elecraft `MD` mode mapping |
+| **Xiegu** | **G90**, **X6100**, **X6200** | `base/icom_civ_standard.yaml` | Native binary CI-V hex (`19200` baud, address `0x70`) |
 
 ## Quick Start
 
@@ -71,7 +76,28 @@ Open **`http://127.0.0.1:8080`** in your browser.
 * **Windows 10/11 *(Community-Tested)*:** Double-click `launchers\start_wavedeck_silent.vbs` to launch the daemon silently and open the cockpit in your default browser.
 
 ## Contributing a Radio Profile
-Own an **Icom IC-7300**, **Kenwood TS-890S**, **Elecraft K4**, **Xiegu G90**, or another transceiver? Open a **[Rig Profile Issue](../../issues/new/choose)** or submit a pull request adding your YAML file to `/rigs` using `docs/RIG_PROFILE_SPEC.md`.
+Adding a new transceiver takes ~15 lines of YAML and **zero Python changes**. Point `extends:` to one of the 4 master protocol templates in `rigs/base/` and override only your rig's identity, CI-V hex address (`{civ}`), baud rate, and power/band limits:
+
+```yaml
+extends: "base/icom_civ_standard.yaml"
+
+meta:
+  manufacturer: Icom
+  model: IC-705
+  id: icom-ic705
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  civ_address: "A4"
+
+capabilities:
+  freq_max_hz: 470000000
+  max_power_watts: 10
+```
+
+See `docs/RIG_PROFILE_SPEC.md` or open a **[Rig Profile Issue](../../issues/new/choose)** to submit a profile or report live hardware test results.
 
 ## Architecture & Event Bus (`v1.0`)
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the frozen WebSocket JSON/binary protocol (`ws://127.0.0.1:8765`), hardware safety watchdogs, and plugin integration rules.
