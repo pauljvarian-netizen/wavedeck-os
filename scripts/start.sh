@@ -98,6 +98,9 @@ PIDS+=($!)
 python3 plugins/tx_engine.py &
 PIDS+=($!)
 
+python3 plugins/wideband_skimmer.py &
+PIDS+=($!)
+
 if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   (sleep 0.5 && xdg-open "http://127.0.0.1:8080" >/dev/null 2>&1) &
 fi

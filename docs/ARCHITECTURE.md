@@ -18,6 +18,7 @@
 
 ## 3. Interoperability & Diagnostics
 * **Zero-Config Logger & Modem Bridge (`core/rigctl_bridge.py`):** Exposes a `rigctld`-compatible TCP server (`127.0.0.1:4532`) so external logbooks and companion apps (QLog, JS8Call, WSJT-X) track VFO, mode, and CAT PTT without virtual serial port splitters.
+* **Wideband Skimmer UDP Feed (`127.0.0.1:7373`):** `plugins/wideband_skimmer.py` analyzes the `2.00 MHz` RF spectrum stream, publishes click-to-QSY `spot.rf` activity markers across CW/DIGI/SSB sub-bands, and broadcasts JSON `skimmer.scan` peak snapshots over localhost UDP port `7373`.
 * **Diagnostic CAT Trace Recorder:** Built-in capability to inspect raw TX/RX serial frames so contributors can validate new manufacturer YAML profiles.
 
 ---

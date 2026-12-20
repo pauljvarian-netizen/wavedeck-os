@@ -165,6 +165,7 @@
     <div class="row" style="font-size:12px; color:#8b949e; margin-bottom:6px;">
       <span><strong>Plugins:</strong>
         <button id="cw-tog" onclick="toggleDecoderMode('CW')">CW Decoder: OFF</button>
+        <button id="skim-tog" onclick="toggleSkimmer()">Skimmer: OFF</button>
         <select id="wsjt-sel" class="active" onchange="toggleDecoderMode(this.value)"><option value="FT8" selected>FT8: ON</option><option value="FT4">FT4: ON</option><option value="WSPR">WSPR: ON</option><option value="OFF">WSJT: OFF</option></select>
         <select id="psk-rtty-sel" onchange="toggleDecoderMode(this.value)"><option value="OFF">PSK/RTTY: OFF</option><option value="PSK31">PSK31: ON</option><option value="RTTY">RTTY: ON</option></select>
         <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
@@ -716,9 +717,12 @@
         return;
       }
       if (msg.event === "spot.rf") {
-        const isJs8 = ((msg.data.text || "").startsWith("JS8:"));
+        const txt = (msg.data.text || "");
+        const isJs8 = txt.startsWith("JS8:");
+        const isSkim = txt.startsWith("SKIM:");
+        if (isSkim && !window.skimmerEnabled) return;
         if (isJs8 && !js8Enabled) return;
-        if (!isJs8 && !spotsEnabled) return;
+        if (!isJs8 && !isSkim && !spotsEnabled) return;
         const sp = { ...msg.data, ts: Date.now() / 1000 };
         rfSpots = rfSpots.filter(x => x.call !== sp.call);
         rfSpots.push(sp);
@@ -887,6 +891,16 @@
     function rigAction(action, params = {}) { ws.send(JSON.stringify({ cmd: "RIG_ACTION", action, ...params })); }
     function toggleDsp(key, action) { rigAction(action, { val: rigState[key] ? 0 : 1 }); }
     function setZoom(z) { zoomFactor = z; resetPeak(); }
+    window.skimmerEnabled = false;
+    function toggleSkimmer() {
+      window.skimmerEnabled = !window.skimmerEnabled;
+      const b = document.getElementById("skim-tog");
+      b.textContent = "Skimmer: " + (window.skimmerEnabled ? "ON" : "OFF");
+      b.classList.toggle("active", window.skimmerEnabled);
+      if (!window.skimmerEnabled) {
+        rfSpots = rfSpots.filter(x => !(x.text || "").startsWith("SKIM:"));
+      }
+    }
     function updateGain(val) {
       document.getElementById("gain-val").textContent = `${val} dB`;
       ws.send(JSON.stringify({ cmd: "SET_SDR_GAIN", gain_db: Number(val) }));
