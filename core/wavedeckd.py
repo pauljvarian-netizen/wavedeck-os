@@ -338,7 +338,7 @@ class WaveDeckDaemon:
     async def broadcast_json(self, event_type: str, data: Dict[str, Any]) -> None:
         if not self.clients:
             return
-        msg = json.dumps({"event": event_type, "data": data})
+        msg = json.dumps({"v": 1, "event": event_type, "data": data})
         await asyncio.gather(*(client.send(msg) for client in list(self.clients)), return_exceptions=True)
 
     async def broadcast_bytes(self, payload: bytes) -> None:
@@ -350,7 +350,17 @@ class WaveDeckDaemon:
         self.clients.add(ws)
         peer = getattr(ws, "remote_address", "client")
         log.info(f"UI/Plugin connected: {peer} (active clients: {len(self.clients)})")
-        await ws.send(json.dumps({"event": "rig.state", "data": self.driver.state}))
+        await ws.send(json.dumps({
+            "v": 1,
+            "event": "bus.hello",
+            "data": {
+                "schema_version": "1.0",
+                "app": "WaveDeck OS",
+                "sdr_active": bool(self.sdr),
+                "audio_active": bool(self.audio),
+            },
+        }))
+        await ws.send(json.dumps({"v": 1, "event": "rig.state", "data": self.driver.state}))
         try:
             async for raw_msg in ws:
                 if isinstance(raw_msg, bytes):

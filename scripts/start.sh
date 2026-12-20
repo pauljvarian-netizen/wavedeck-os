@@ -64,7 +64,14 @@ fi
 
 if [[ "$*" != *"--sim"* ]] && command -v systemctl >/dev/null 2>&1; then
   if systemctl list-unit-files | grep -q "^sdrplay.service"; then
-    sudo -n systemctl restart sdrplay 2>/dev/null || sudo systemctl restart sdrplay || true
+    if sudo -n systemctl restart sdrplay 2>/dev/null; then
+      echo "[WaveDeck OS] SDRplay service refreshed."
+    elif [[ -t 0 ]]; then
+      echo "[WaveDeck OS] Refreshing SDRplay USB driver service (enter sudo password, or Ctrl+C to skip)..."
+      sudo systemctl restart sdrplay 2>/dev/null || true
+    else
+      echo "[WaveDeck OS] Skipping SDRplay service restart (run scripts/setup_linux_permissions.sh to enable automatic refresh)."
+    fi
   fi
 fi
 
