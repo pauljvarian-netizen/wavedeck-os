@@ -333,6 +333,9 @@ class WaveDeckDaemon:
         self.port = port
         self.clients: Set[Any] = set()
         self.tx_owner: Optional[Any] = None
+        self.ui_clients: Set[Any] = set()
+        self._idle_task: Optional[asyncio.Task] = None
+        self._stop_event: Optional[asyncio.Event] = None
         self.rigctl = RigctlBridge(driver, host=host, port=4532)
 
     async def broadcast_json(self, event_type: str, data: Dict[str, Any]) -> None:
@@ -394,12 +397,26 @@ class WaveDeckDaemon:
                     self.driver.exec_yaml_write(act, **params)
                 elif cmd == "PUBLISH" and "event" in msg:
                     await self.broadcast_json(str(msg["event"]), msg.get("data", {}))
+                elif cmd == "UI_HELLO":
+                    self.ui_clients.add(ws)
+                    if self._idle_task and not self._idle_task.done(): self._idle_task.cancel()
+                elif cmd == "SHUTDOWN":
+                    log.info("Shutdown requested by UI — releasing hardware...")
+                    if self.driver.state.get("tx"): self.driver.set_ptt(False)
+                    await self.broadcast_json("bus.shutdown", {"reason": "user"})
+                    if self._stop_event: self._stop_event.set()
+                    return
                 elif cmd == "PING":
                     await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
         except websockets.exceptions.ConnectionClosed:
             pass
         finally:
             self.clients.discard(ws)
+            was_ui = ws in self.ui_clients
+            self.ui_clients.discard(ws)
+            if was_ui and not self.ui_clients and self._stop_event and not self._stop_event.is_set():
+                if self._idle_task and not self._idle_task.done(): self._idle_task.cancel()
+                self._idle_task = asyncio.create_task(self._auto_idle_exit(60.0))
             log.info(f"Client disconnected: {peer} (active clients: {len(self.clients)})")
             if self.driver.state.get("tx") and (self.tx_owner == ws or len(self.clients) == 0):
                 log.warning("WATCHDOG TRIGGERED: Transmitting client disconnected — forcing PTT OFF!")
@@ -408,6 +425,15 @@ class WaveDeckDaemon:
                     self.sdr.tx_muted = False
                 self.tx_owner = None
                 await self.broadcast_json("rig.state", self.driver.state)
+
+    async def _auto_idle_exit(self, sec: float = 60.0) -> None:
+        try:
+            await asyncio.sleep(sec)
+            if not self.ui_clients and not self.driver.state.get('tx') and self._stop_event:
+                log.info('No active browser UI tabs — auto-releasing hardware.')
+                self._stop_event.set()
+        except asyncio.CancelledError:
+            pass
 
     async def poll_loop(self) -> None:
         while True:
@@ -454,6 +480,7 @@ class WaveDeckDaemon:
         log.info(f"WaveDeck Cockpit UI serving on http://{self.host}:8080")
         await self.rigctl.start()
         log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
+        self._stop_event = asyncio.Event()
         try:
             async with websockets.serve(self.handle_client, self.host, self.port):
                 tasks = [asyncio.create_task(self.poll_loop())]
@@ -461,7 +488,9 @@ class WaveDeckDaemon:
                     tasks.append(asyncio.create_task(self.sdr_loop()))
                 if self.audio:
                     tasks.append(asyncio.create_task(self.audio_loop()))
-                await asyncio.gather(*tasks)
+                await self._stop_event.wait()
+                for t in tasks: t.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
         finally:
             await self.rigctl.stop()
             if self.audio:

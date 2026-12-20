@@ -82,6 +82,8 @@ Clients (UIs, plugins, external bridges) send flat JSON objects with a required 
 * **`RIG_ACTION`**: `{ "cmd": "RIG_ACTION", "action": "<yaml_write_key>", ...params }` *(Executes a named CAT command defined in `rigs/*.yaml`)*
 * **`PUBLISH`**: `{ "cmd": "PUBLISH", "event": "spot.rf", "data": { ... } }` *(Allows plugins to broadcast normalized events to all connected UIs and loggers)*
 * **`PING`**: `{ "cmd": "PING" }` *(Keepalive check; returns `PONG`)*
+* **`UI_HELLO`**: `{ "cmd": "UI_HELLO" }` *(Registers browser UI client; triggers 60s auto-release if all UI tabs close)*
+* **`SHUTDOWN`**: `{ "cmd": "SHUTDOWN" }` *(Safely unkeys PTT, stops daemon/plugins, and releases hardware ports)*
 
 ---
 

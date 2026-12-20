@@ -133,6 +133,7 @@
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
         <span id="tx-badge" class="badge">RX</span>
+        <button onclick="shutdownWaveDeck()" style="border-color:#f85149; color:#ff7b72;" title="Stop daemon & release radio/SDR ports">Shutdown</button>
       </div>
     </div>
     <div id="layout-drawer" style="display:none; gap:12px; flex-wrap:wrap; margin-top:8px; padding:8px 10px; background:var(--sub); border:1px solid var(--border); border-radius:8px; font-size:12px; align-items:center;">
@@ -755,6 +756,7 @@
     }
 
     ws.onopen = () => {
+      ws.send(JSON.stringify({ cmd: "UI_HELLO" }));
       const wsSel = document.getElementById("wsjt-sel");
       if (wsSel && spotsEnabled) { wsSel.value = "FT8"; wsSel.classList.add("active"); }
       const dbx = document.getElementById("decode-box"); if (dbx && !dbx.textContent) dbx.textContent = "[WaveDeck Decoder Connected — Listening...]\n";
@@ -793,6 +795,7 @@
         rfSpots.push(sp);
         return;
       }
+      if (msg.event === "bus.shutdown") { window.wavedeckShutDown = true; document.body.innerHTML = "<div style='display:flex;height:100vh;align-items:center;justify-content:center;font-family:system-ui;color:#e6edf3;background:#0d1117;text-align:center;'><div><h2 style='color:#3fb950;'>WaveDeck OS Safely Shut Down</h2><p style='color:#8b949e;'>Serial CAT and SDR ports have been released. You may close this tab.</p></div></div>"; return; }
       if (msg.event === "qlog.logged") {
         const st = document.getElementById("qlog-status");
         st.textContent = `✓ Logged ${msg.data.call}`;
@@ -957,6 +960,7 @@
     function rigAction(action, params = {}) { ws.send(JSON.stringify({ cmd: "RIG_ACTION", action, ...params })); }
     function toggleDsp(key, action) { rigAction(action, { val: rigState[key] ? 0 : 1 }); }
     function setZoom(z) { zoomFactor = z; resetPeak(); }
+    function shutdownWaveDeck() { if (confirm("Shut down WaveDeck OS and release serial/SDR ports?")) { ws.send(JSON.stringify({ cmd: "SHUTDOWN" })); } }
     window.skimmerEnabled = false;
     function toggleSkimmer() {
       window.skimmerEnabled = !window.skimmerEnabled;
