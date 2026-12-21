@@ -50,3 +50,10 @@
    * Keep vintage/analog transceiver support strictly outside WaveDeck OS core; prototype a standalone Raspberry Pi / NUC hardware bridge that connects as a standard `v1.0` WebSocket client (`ws://127.0.0.1:8765`).
 3. **Long-Term Roadmap & Community Rig Profiles:**
    * Triage community-submitted YAML rig profiles and revisit long-range goals (native multi-mode polish, multi-rig switching, remote shack access) quarterly.
+
+---
+
+## Recent Session Updates (Dec 21, 2026)
+* **Hardware Requirements & Remote Access Docs:** Added minimum/recommended host specs and LAN/Tailscale VPN setup instructions to `README.md` and `docs/REMOTE_SETUP.md`.
+* **TX Heartbeat & TOT Safety Watchdogs (`core/wavedeckd.py` & `ui/index.html`):** Added a `3.0s` `PING` heartbeat watchdog (`heartbeat: true` on `PTT`) and `180s` global TOT ceiling with `rig.watchdog` safety alerts.
+* **Optional On-Demand Remote Voice (`core/audio_engine.py`, `core/wavedeckd.py`, `ui/index.html`):** Added zero-dependency `16 kHz` WebAudio RX/TX streaming (`PCM0` / `TXA0` binary frames via `AUDIO_STREAM` opt-in) and fixed `scripts/start.sh --sim` argument handling.

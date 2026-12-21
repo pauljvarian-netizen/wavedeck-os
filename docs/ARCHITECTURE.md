@@ -95,3 +95,5 @@ Clients (UIs, plugins, external bridges) send flat JSON objects with a required 
 ### 4.3 Outbound Binary Frames (High-Rate Waterfall Streams)
 * **RF Spectrum Frame (~30 FPS):** `Float64 center_hz` + `Uint32 sample_rate` + `Float32[] dbfs_bins`
 * **Audio Sub-Waterfall Frame (~15 FPS):** `Uint32 magic (0x41554430 / "AUD0")` + `Float32 max_hz` + `Float32[] dbfs_bins`
+* **On-Demand Remote RX Audio (`PCM0`):** `Uint32 magic (0x50434D30)` + `Uint32 sample_rate (16000)` + `Int16[] mono_pcm` *(Sent only to clients opted in via `AUDIO_STREAM`)*
+* **On-Demand Remote TX Mic Audio (`TXA0`):** `Uint32 magic (0x54584130)` + `Uint32 sample_rate (16000)` + `Int16[] mono_pcm` *(Inbound from `tx_owner` during active `PTT`)*
