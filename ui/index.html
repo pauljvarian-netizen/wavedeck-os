@@ -1208,23 +1208,23 @@
     remNextPlayTime += buf.duration;
   }
 
-  async function toggleRemoteAudio() {
+  function toggleRemoteAudio() {
     remoteAudioEnabled = !remoteAudioEnabled;
     const btn = document.getElementById("rem-aud-btn");
     const pttBtn = document.getElementById("rem-ptt-btn");
     if (remoteAudioEnabled) {
-      if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (remAudioCtx.state === "suspended") await remAudioCtx.resume();
       remNextPlayTime = 0;
       sendCmd({ cmd: "AUDIO_STREAM", enabled: true });
-      btn.textContent = "Remote Voice: ON";
-      btn.classList.add("active");
+      if (btn) { btn.textContent = "Remote Voice: ON"; btn.classList.add("active"); }
       if (pttBtn) pttBtn.style.display = "inline-block";
+      try {
+        if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (remAudioCtx.state === "suspended") remAudioCtx.resume().catch(() => {});
+      } catch (e) { console.error("WebAudio init error:", e); }
     } else {
       stopRemoteVoiceTx();
       sendCmd({ cmd: "AUDIO_STREAM", enabled: false });
-      btn.textContent = "Remote Voice: OFF";
-      btn.classList.remove("active");
+      if (btn) { btn.textContent = "Remote Voice: OFF"; btn.classList.remove("active"); }
       if (pttBtn) pttBtn.style.display = "none";
     }
   }
@@ -1278,6 +1278,9 @@
     }
     sendCmd({ cmd: "PTT", tx: false });
   }
+  window.toggleRemoteAudio = toggleRemoteAudio;
+  window.startRemoteVoiceTx = startRemoteVoiceTx;
+  window.stopRemoteVoiceTx = stopRemoteVoiceTx;
 
   document.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) || "";
