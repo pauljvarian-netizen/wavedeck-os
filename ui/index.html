@@ -244,6 +244,8 @@
       <div class="ctrl-item" style="justify-content:center; flex-direction:row; align-items:center; gap:8px;">
         <button id="nb-btn" onclick="toggleDsp('nb', 'set_nb')">NB</button>
         <button id="nr-btn" onclick="toggleDsp('nr', 'set_nr')">DNR</button>
+        <button id="rem-aud-btn" onclick="toggleRemoteAudio()" title="Optional on-demand 16 kHz WebAudio RX/TX stream">Remote Voice: OFF</button>
+        <button id="rem-ptt-btn" style="display:none; background:#da3633; color:#fff; border-color:#f85149;" onmousedown="startRemoteVoiceTx()" onmouseup="stopRemoteVoiceTx()" onmouseleave="stopRemoteVoiceTx()" ontouchstart="event.preventDefault(); startRemoteVoiceTx()" ontouchend="stopRemoteVoiceTx()">Hold PTT (Voice)</button>
       </div>
     </div>
   </div>
@@ -868,8 +870,11 @@
     ws.onmessage = (ev) => {
       if (ev.data instanceof ArrayBuffer) {
         const view = new DataView(ev.data);
-        if (view.getUint32(0, true) === 0x41554430) {
+        const magic = view.getUint32(0, true);
+        if (magic === 0x41554430) {
           renderAudioFFT(view.getFloat32(4, true), new Float32Array(ev.data, 8));
+        } else if (magic === 0x50434D30) {
+          playRemotePcmFrame(view.getUint32(4, true), new Int16Array(ev.data, 8));
         } else {
           renderFFT(view.getFloat64(0, true), view.getUint32(8, true), new Float32Array(ev.data, 12));
         }
@@ -1183,6 +1188,95 @@
     const hz = parseEntryHz(buf);
     valEl.textContent = hz ? `${buf}  →  ${formatFreq(hz)} MHz` : buf;
     hud.style.display = "block";
+  }
+
+  let remoteAudioEnabled = false, remoteVoiceTxActive = false, remAudioCtx = null, remNextPlayTime = 0, remMicStream = null, remMicNode = null;
+
+  function playRemotePcmFrame(sampleRate, int16Samples) {
+    if (!remoteAudioEnabled || !remAudioCtx || remoteVoiceTxActive) return;
+    if (remAudioCtx.state === "suspended") remAudioCtx.resume();
+    const f32 = new Float32Array(int16Samples.length);
+    for (let i = 0; i < int16Samples.length; i++) f32[i] = int16Samples[i] / 32768.0;
+    const buf = remAudioCtx.createBuffer(1, f32.length, sampleRate || 16000);
+    buf.getChannelData(0).set(f32);
+    const src = remAudioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(remAudioCtx.destination);
+    const now = remAudioCtx.currentTime;
+    if (remNextPlayTime < now || remNextPlayTime > now + 0.35) remNextPlayTime = now + 0.04;
+    src.start(remNextPlayTime);
+    remNextPlayTime += buf.duration;
+  }
+
+  async function toggleRemoteAudio() {
+    remoteAudioEnabled = !remoteAudioEnabled;
+    const btn = document.getElementById("rem-aud-btn");
+    const pttBtn = document.getElementById("rem-ptt-btn");
+    if (remoteAudioEnabled) {
+      if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (remAudioCtx.state === "suspended") await remAudioCtx.resume();
+      remNextPlayTime = 0;
+      sendCmd({ cmd: "AUDIO_STREAM", enabled: true });
+      btn.textContent = "Remote Voice: ON";
+      btn.classList.add("active");
+      if (pttBtn) pttBtn.style.display = "inline-block";
+    } else {
+      stopRemoteVoiceTx();
+      sendCmd({ cmd: "AUDIO_STREAM", enabled: false });
+      btn.textContent = "Remote Voice: OFF";
+      btn.classList.remove("active");
+      if (pttBtn) pttBtn.style.display = "none";
+    }
+  }
+
+  async function startRemoteVoiceTx() {
+    if (!remoteAudioEnabled || remoteVoiceTxActive) return;
+    try {
+      if (!remMicStream) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alert("Browser microphone requires HTTPS or localhost.");
+          return;
+        }
+        remMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      }
+      if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (remAudioCtx.state === "suspended") await remAudioCtx.resume();
+      const src = remAudioCtx.createMediaStreamSource(remMicStream);
+      const proc = remAudioCtx.createScriptProcessor(2048, 1, 1);
+      const ratio = remAudioCtx.sampleRate / 16000.0;
+      proc.onaudioprocess = (ev) => {
+        if (!remoteVoiceTxActive || typeof ws === "undefined" || !ws || ws.readyState !== WebSocket.OPEN) return;
+        const inp = ev.inputBuffer.getChannelData(0);
+        const outLen = Math.floor(inp.length / ratio);
+        const pkt = new ArrayBuffer(8 + outLen * 2);
+        const dv = new DataView(pkt);
+        dv.setUint32(0, 0x54584130, true);
+        dv.setUint32(4, 16000, true);
+        const outI16 = new Int16Array(pkt, 8);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, inp[Math.floor(i * ratio)]));
+          outI16[i] = s < 0 ? s * 32768 : s * 32767;
+        }
+        ws.send(pkt);
+      };
+      src.connect(proc);
+      proc.connect(remAudioCtx.destination);
+      remMicNode = { src, proc };
+      remoteVoiceTxActive = true;
+      sendCmd({ cmd: "PTT", tx: true });
+    } catch (err) {
+      console.error("Remote mic error:", err);
+    }
+  }
+
+  function stopRemoteVoiceTx() {
+    if (!remoteVoiceTxActive) return;
+    remoteVoiceTxActive = false;
+    if (remMicNode) {
+      try { remMicNode.proc.disconnect(); remMicNode.src.disconnect(); } catch (e) {}
+      remMicNode = null;
+    }
+    sendCmd({ cmd: "PTT", tx: false });
   }
 
   document.addEventListener("keydown", (e) => {

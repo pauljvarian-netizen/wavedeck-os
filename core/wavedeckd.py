@@ -20,7 +20,7 @@ import serial
 import websockets
 import yaml
 
-from audio_engine import AudioEngine
+from audio_engine import AudioEngine, TX_AUDIO_MAGIC
 from rigctl_bridge import RigctlBridge
 from sdr_engine import SDREngine
 from rig_loader import load_rig_profile
@@ -334,6 +334,7 @@ class WaveDeckDaemon:
         self.host = host
         self.port = port
         self.clients: Set[Any] = set()
+        self.audio_stream_clients: Set[Any] = set()
         self.tx_owner: Optional[Any] = None
         self.tx_started_at: Optional[float] = None
         self.tx_last_heartbeat: Optional[float] = None
@@ -374,6 +375,14 @@ class WaveDeckDaemon:
         try:
             async for raw_msg in ws:
                 if isinstance(raw_msg, bytes):
+                    if (
+                        len(raw_msg) > 8
+                        and int.from_bytes(raw_msg[:4], "little") == TX_AUDIO_MAGIC
+                        and self.audio
+                        and self.driver.state.get("tx")
+                        and self.tx_owner == ws
+                    ):
+                        self.audio.write_tx_pcm(raw_msg[8:])
                     continue
                 try:
                     msg = json.loads(raw_msg)
@@ -405,6 +414,8 @@ class WaveDeckDaemon:
                         self.tx_started_at = None
                         self.tx_last_heartbeat = None
                         self.tx_require_heartbeat = False
+                        if self.audio:
+                            self.audio.stop_tx_playback()
                     self.driver.set_ptt(want_tx)
                 elif cmd == "RIG_ACTION" and "action" in msg:
                     act = str(msg["action"])
@@ -426,6 +437,13 @@ class WaveDeckDaemon:
                 elif cmd == "SAVE_SETUP" and "config" in msg:
                     saved = save_station_config(msg["config"])
                     await self.broadcast_json("setup.saved", {"config": saved})
+                elif cmd == "AUDIO_STREAM":
+                    if bool(msg.get("enabled", False)):
+                        self.audio_stream_clients.add(ws)
+                    else:
+                        self.audio_stream_clients.discard(ws)
+                    if self.audio:
+                        self.audio.pcm_streaming = bool(self.audio_stream_clients)
                 elif cmd == "PING":
                     if self.driver.state.get("tx") and self.tx_owner == ws:
                         self.tx_last_heartbeat = time.monotonic()
@@ -434,6 +452,9 @@ class WaveDeckDaemon:
             pass
         finally:
             self.clients.discard(ws)
+            self.audio_stream_clients.discard(ws)
+            if self.audio:
+                self.audio.pcm_streaming = bool(self.audio_stream_clients)
             was_ui = ws in self.ui_clients
             self.ui_clients.discard(ws)
             if was_ui and not self.ui_clients and self._stop_event and not self._stop_event.is_set():
@@ -474,6 +495,8 @@ class WaveDeckDaemon:
         if reason:
             log.warning(f"WATCHDOG TRIGGERED: {reason} — forcing PTT OFF!")
             self.driver.set_ptt(False)
+            if self.audio:
+                self.audio.stop_tx_playback()
             if self.sdr:
                 self.sdr.tx_muted = False
             self.tx_owner = None
@@ -504,6 +527,14 @@ class WaveDeckDaemon:
             if self.clients:
                 frame = await asyncio.to_thread(self.audio.read_frame_bytes)
                 await self.broadcast_bytes(frame)
+                if self.audio_stream_clients:
+                    pcm_frame = await asyncio.to_thread(self.audio.read_pcm_bytes)
+                    if pcm_frame:
+                        for c in list(self.audio_stream_clients):
+                            try:
+                                await c.send(pcm_frame)
+                            except Exception:
+                                pass
             await asyncio.sleep(1.0 / 15.0)
 
     async def sdr_loop(self) -> None:
