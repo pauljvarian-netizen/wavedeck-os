@@ -467,8 +467,33 @@
     function setBand(hz) {
       sendCmd({cmd: "SET_FREQ", freq_hz: hz});
     }
+    let _txHeartbeatTimer = null;
+    function _stopTxHeartbeat() {
+      if (_txHeartbeatTimer) {
+        clearInterval(_txHeartbeatTimer);
+        _txHeartbeatTimer = null;
+      }
+    }
+    function _startTxHeartbeat() {
+      _stopTxHeartbeat();
+      _txHeartbeatTimer = setInterval(() => {
+        if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ cmd: "PING" }));
+        } else {
+          _stopTxHeartbeat();
+        }
+      }, 1000);
+    }
     function sendCmd(obj) {
       if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+        if (obj && obj.cmd === "PTT") {
+          if (obj.tx) {
+            obj = Object.assign({}, obj, { heartbeat: true });
+            _startTxHeartbeat();
+          } else {
+            _stopTxHeartbeat();
+          }
+        }
         ws.send(JSON.stringify(obj));
       }
     }
@@ -944,8 +969,18 @@
         }
         return;
       }
+      if (msg.event === "rig.watchdog") {
+        _stopTxHeartbeat();
+        const dbx = document.getElementById("decode-box");
+        if (dbx) {
+          dbx.textContent += `[SAFETY WATCHDOG] ${(msg.data && msg.data.reason) || "PTT forced OFF"}\n`;
+          dbx.scrollTop = dbx.scrollHeight;
+        }
+        return;
+      }
       if (msg.event !== "rig.state") return;
       const d = msg.data;
+      if (!d.tx) _stopTxHeartbeat();
       rigState = d;
       currentFreq = d.freq_hz;
       currentMode = d.mode;

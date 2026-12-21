@@ -11,7 +11,10 @@
 ---
 
 ## 2. Hardware Safety & Reliability Rules
-* **PTT Disconnect Watchdog:** If the active WebSocket control client (`tx_owner`) disconnects or the client count drops to zero while `tx: true`, `wavedeckd` immediately sends the rig's unkey command (`tx_off`) and clears `sdr.tx_muted` to prevent stuck transmitters.
+* **PTT Disconnect, Heartbeat & TOT Watchdogs:**
+  * **Disconnect Watchdog:** If the active WebSocket control client (`tx_owner`) disconnects or the client count drops to zero while `tx: true`, `wavedeckd` immediately sends the rig's unkey command (`tx_off`) and clears `sdr.tx_muted`.
+  * **TX Heartbeat Watchdog (`3.0s`):** Clients keying PTT with `"heartbeat": true` (used by the browser UI) must send `PING` keepalives at least every `3.0s`; if a remote connection stalls silently, `wavedeckd` forces PTT off and broadcasts `rig.watchdog`.
+  * **Global TOT Ceiling (`180s`):** Any continuous transmission exceeding `180s` is automatically unkeyed regardless of client type.
 * **SDR Front-End Protection Metadata:** Every rig YAML profile must declare `if_output: true|false`. When `if_output: false` (e.g., FTdx10, FT-710) and an SDR is active, `wavedeckd` blanks the SDR stream during TX (`tx_muted`) and broadcasts `rig.tx_pre` prior to keying so external T/R relays or UI safety banners engage immediately.
 
 ---
@@ -78,7 +81,7 @@ Clients (UIs, plugins, external bridges) send flat JSON objects with a required 
 * **`SET_FREQ`**: `{ "cmd": "SET_FREQ", "freq_hz": 14074000 }`
 * **`SET_MODE`**: `{ "cmd": "SET_MODE", "mode": "USB" }`
 * **`SET_SDR_GAIN`**: `{ "cmd": "SET_SDR_GAIN", "gain_db": 38.0 }` *(Updates SDR RF gain and persists per amateur band)*
-* **`PTT`**: `{ "cmd": "PTT", "tx": true }` *(Assigns `tx_owner` to the requesting socket for watchdog safety)*
+* **`PTT`**: `{ "cmd": "PTT", "tx": true, "heartbeat": true }` *(Assigns `tx_owner`; optional `heartbeat: true` enforces `3.0s` `PING` keepalive during TX)*
 * **`RIG_ACTION`**: `{ "cmd": "RIG_ACTION", "action": "<yaml_write_key>", ...params }` *(Executes a named CAT command defined in `rigs/*.yaml`)*
 * **`PUBLISH`**: `{ "cmd": "PUBLISH", "event": "spot.rf", "data": { ... } }` *(Allows plugins to broadcast normalized events to all connected UIs and loggers)*
 * **`GET_SETUP` / `SAVE_SETUP`**: `{ "cmd": "GET_SETUP" }` / `{ "cmd": "SAVE_SETUP", "config": { ... } }` *(Reads/writes `config/station.json` and scans live serial ports & YAML rig profiles)*
