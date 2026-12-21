@@ -1285,6 +1285,7 @@
     sendCmd({ cmd: "PTT", tx: false });
   }
   window.playRemotePcmFrame = playRemotePcmFrame;
+  window.playRemotePcmFrame = playRemotePcmFrame;
   window.toggleRemoteAudio = toggleRemoteAudio;
   window.startRemoteVoiceTx = startRemoteVoiceTx;
     window.toggleRemoteVoiceTx = async function() { const b = document.getElementById('rem-ptt-btn'); if (remoteVoiceTxActive) { stopRemoteVoiceTx(); if (b) b.textContent = 'Voice PTT: OFF'; } else { await startRemoteVoiceTx(); if (remoteVoiceTxActive && b) b.textContent = 'Voice PTT: ON (TX)'; } };
