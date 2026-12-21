@@ -40,8 +40,13 @@ fi
 
 sleep 0.5
 
-RIG_PROFILE="${1:-rigs/ftdx10.yaml}"
-EXTRA_ARGS="${*:2}"
+if [[ $# -gt 0 && "$1" != -* ]]; then
+  RIG_PROFILE="$1"
+  shift
+else
+  RIG_PROFILE="rigs/ftdx10.yaml"
+fi
+EXTRA_ARGS="$*"
 PIDS=()
 
 cleanup() {
