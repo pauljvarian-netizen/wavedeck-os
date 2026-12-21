@@ -245,7 +245,7 @@
         <button id="nb-btn" onclick="toggleDsp('nb', 'set_nb')">NB</button>
         <button id="nr-btn" onclick="toggleDsp('nr', 'set_nr')">DNR</button>
         <button id="rem-aud-btn" onclick="toggleRemoteAudio()" title="Optional on-demand 16 kHz WebAudio RX/TX stream">Remote Voice: OFF</button>
-        <button id="rem-ptt-btn" style="display:none; background:#da3633; color:#fff; border-color:#f85149;" onmousedown="startRemoteVoiceTx()" onmouseup="stopRemoteVoiceTx()" onmouseleave="stopRemoteVoiceTx()" ontouchstart="event.preventDefault(); startRemoteVoiceTx()" ontouchend="stopRemoteVoiceTx()">Hold PTT (Voice)</button>
+        <button id="rem-ptt-btn" style="display:none; background:#da3633; color:#fff; border-color:#f85149;" onmousedown="startRemoteVoiceTx()" onmouseup="stopRemoteVoiceTx()" ontouchstart="event.preventDefault(); startRemoteVoiceTx()" ontouchend="stopRemoteVoiceTx()">Hold PTT (Voice)</button>
       </div>
     </div>
   </div>
@@ -1213,14 +1213,19 @@
     const btn = document.getElementById("rem-aud-btn");
     const pttBtn = document.getElementById("rem-ptt-btn");
     if (remoteAudioEnabled) {
+      try {
+        if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (remAudioCtx.state === "suspended") remAudioCtx.resume();
+      } catch (e) { console.error("WebAudio init error:", e); }
       remNextPlayTime = 0;
       sendCmd({ cmd: "AUDIO_STREAM", enabled: true });
       if (btn) { btn.textContent = "Remote Voice: ON"; btn.classList.add("active"); }
       if (pttBtn) pttBtn.style.display = "inline-block";
-      try {
-        if (!remAudioCtx) remAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (remAudioCtx.state === "suspended") remAudioCtx.resume().catch(() => {});
-      } catch (e) { console.error("WebAudio init error:", e); }
+      if (!remMicStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+          .then((s) => { remMicStream = s; })
+          .catch(() => {});
+      }
     } else {
       stopRemoteVoiceTx();
       sendCmd({ cmd: "AUDIO_STREAM", enabled: false });
@@ -1280,6 +1285,8 @@
   }
   window.toggleRemoteAudio = toggleRemoteAudio;
   window.startRemoteVoiceTx = startRemoteVoiceTx;
+  window.addEventListener('mouseup', stopRemoteVoiceTx);
+  window.addEventListener('blur', stopRemoteVoiceTx);
   window.stopRemoteVoiceTx = stopRemoteVoiceTx;
 
   document.addEventListener("keydown", (e) => {

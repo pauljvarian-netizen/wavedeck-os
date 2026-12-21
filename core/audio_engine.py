@@ -151,7 +151,7 @@ class AudioEngine:
             n = 1066
             t = (np.arange(n, dtype=np.float32) / 16000.0) + self._sim_phase
             self._sim_phase = float((t[-1] + (1.0 / 16000.0)) % 1.0)
-            tone = (np.sin(2.0 * np.pi * 700.0 * t) * 1800.0).astype(np.int16)
+            tone = (np.sin(2.0 * np.pi * 700.0 * t) * 9000.0).astype(np.int16)
             return struct.pack("<II", PCM_MAGIC, 16000) + tone.tobytes()
         with self._lock:
             if not self._pcm_queue:
