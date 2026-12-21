@@ -63,7 +63,7 @@
     .cockpit-grid.layout-wide-left { grid-template-columns: 1.15fr 0.85fr; }
     .cockpit-grid.layout-1col { grid-template-columns: 1fr; max-width: 1020px; }
     .card.drag-over { border-color: var(--accent) !important; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); }
-    .drag-grip { display: none; font-size: 10px; color: var(--muted); background: var(--sub); border: 1px dashed var(--border); border-radius: 5px; padding: 2px 7px; margin-bottom: 6px; cursor: grab; user-select: none; justify-content: space-between; }
+    .drag-grip { display: none; font-size: 10px; color: var(--muted); background: var(--sub); border: 1px dashed var(--border); border-radius: 5px; padding: 2px 7px; margin-bottom: 6px; align-items: center; user-select: none; justify-content: space-between; }
     body.customize-mode .drag-grip { display: flex; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; width: 100%; box-sizing: border-box; margin: 0; }
     @media (max-width: 1100px) { .cockpit-grid { grid-template-columns: 1fr; } }
@@ -164,7 +164,7 @@
           <option value="wide-left">2-Col (Rig / Meter Wide)</option>
           <option value="1col">1-Col Stacked</option>
         </select>
-        <button type="button" id="drag-mode-btn" onclick="toggleCustomizeMode()">Drag Cards: OFF</button>
+        <button type="button" id="drag-mode-btn" onclick="toggleCustomizeMode()">Move Panels: OFF</button>
         <button type="button" onclick="resetCockpitLayout()" title="Restore default layout">Reset</button>
       </span>
     </div>
@@ -1406,41 +1406,29 @@ function saveSetupModal() {
     if (!el) return;
     const grip = document.createElement("div");
     grip.className = "drag-grip";
-    grip.innerHTML = `<span>⋮⋮ DRAG TO MOVE: ${names[id]}</span><span>Drop onto any card</span>`;
+    grip.innerHTML = `<strong>MOVE: ${names[id]}</strong><span style="display:flex; gap:4px;"><button type="button" style="padding:2px 7px; font-size:11px;" onclick="moveCockpitCard('${id}','up')" title="Move Up">↑</button><button type="button" style="padding:2px 7px; font-size:11px;" onclick="moveCockpitCard('${id}','down')" title="Move Down">↓</button><button type="button" style="padding:2px 7px; font-size:11px;" onclick="moveCockpitCard('${id}','swap')" title="Move to Other Column">⇄</button></span>`;
     el.insertBefore(grip, el.firstChild);
-
-    el.addEventListener("dragstart", (e) => {
-      if (!document.body.classList.contains("customize-mode")) { e.preventDefault(); return; }
-      if (["INPUT", "SELECT", "BUTTON", "CANVAS"].includes(e.target.tagName)) { e.preventDefault(); return; }
-      dragCard = el;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", id);
-      el.style.opacity = "0.5";
-    });
-    el.addEventListener("dragend", () => {
-      el.style.opacity = "1";
-      cardIds.forEach(cid => document.getElementById(cid)?.classList.remove("drag-over"));
-      saveCockpitLayout();
-    });
-    el.addEventListener("dragover", (e) => {
-      if (!dragCard || dragCard === el) return;
-      e.preventDefault(); el.classList.add("drag-over");
-    });
-    el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
-    el.addEventListener("drop", (e) => {
-      e.preventDefault(); el.classList.remove("drag-over");
-      if (!dragCard || dragCard === el) return;
-      const parent = el.parentElement;
-      const kids = Array.from(parent.children);
-      parent.insertBefore(dragCard, kids.indexOf(dragCard) < kids.indexOf(el) ? el.nextSibling : el);
-    });
   });
+
+  window.moveCockpitCard = (id, dir) => {
+    const el = document.getElementById(id);
+    if (!el || !el.parentElement) return;
+    const col = el.parentElement;
+    if (dir === "up" && el.previousElementSibling) {
+      col.insertBefore(el, el.previousElementSibling);
+    } else if (dir === "down" && el.nextElementSibling) {
+      col.insertBefore(el.nextElementSibling, el);
+    } else if (dir === "swap") {
+      const other = document.getElementById(col.id === "col-left" ? "col-right" : "col-left");
+      if (other) other.appendChild(el);
+    }
+    saveCockpitLayout();
+  };
 
   window.toggleCustomizeMode = () => {
     const on = document.body.classList.toggle("customize-mode");
-    cardIds.forEach(id => { const el = document.getElementById(id); if (el) el.draggable = on; });
     const btn = document.getElementById("drag-mode-btn");
-    btn.textContent = "Drag Cards: " + (on ? "ON" : "OFF");
+    btn.textContent = "Move Panels: " + (on ? "ON" : "OFF");
     btn.classList.toggle("active", on);
   };
 
