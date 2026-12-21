@@ -192,3 +192,28 @@ civ:
 ```
 
 See `docs/RIG_PROFILE_SPEC.md` for the full schema reference.
+
+## 💻 Hardware Requirements
+
+WaveDeck OS separates the **headless daemon** (`wavedeckd.py`) from the **browser cockpit** (`ui/index.html`). You can run both on a single shack workstation, or run the daemon on a tiny low-power box next to your radio and open the UI from any laptop, tablet, or phone on your network.
+
+| Role | Minimum Hardware | Recommended |
+| :--- | :--- | :--- |
+| **Headless Shack Host** *(CAT + SDR IQ + Decoders)* | Raspberry Pi 4 (4 GB RAM) or Celeron N5105, 32 GB storage, 2× USB 3.0 | Intel N100 mini-PC (8 GB RAM), 128 GB SSD, 1 Gbps Ethernet |
+| **Single-Box Workstation** *(Host + High-FPS Browser UI)* | Quad-core x86_64 CPU, 8 GB RAM, integrated GPU with WebGL2 | Modern multi-core CPU, 16 GB RAM, dedicated GPU (for 60 FPS high-res waterfall) |
+| **Remote Browser Client** *(UI Only)* | Any modern browser (Chrome, Firefox, Edge, Safari) on laptop, tablet, or phone | Desktop/laptop with hardware-accelerated WebGL2 |
+
+---
+
+## 🌐 Remote Access & Security
+
+Because WaveDeck OS communicates over a lightweight WebSocket bus and renders in a standard web browser, remote operation works out of the box—no proprietary hardware boxes (like an SCU-LAN10) or legacy audio bridges required.
+
+1. **Home LAN / Porch Operation:**
+   * Configure the daemon host to bind to `0.0.0.0` (instead of `127.0.0.1`) and open port `8765` on your shack host's firewall.
+   * Point any browser on your local network to `http://<shack-host-ip>:8765`.
+2. **Remote Over the Internet (Recommended: Mesh VPN):**
+   * Install [Tailscale](https://tailscale.com) or [WireGuard](https://wireguard.com) on both your shack host and your remote device.
+   * Connect directly to your shack's private VPN IP (`http://100.x.y.z:8765`). This avoids exposing transmitter controls to the public internet or configuring router port forwarding.
+3. **Important Security Note:**
+   * Never expose an unauthenticated WaveDeck OS port (`8765`) directly to the public internet without a VPN or an HTTPS/WSS reverse proxy with authentication.
