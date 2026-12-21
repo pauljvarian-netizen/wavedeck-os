@@ -217,3 +217,5 @@ Because WaveDeck OS communicates over a lightweight WebSocket bus and renders in
    * Connect directly to your shack's private VPN IP (`http://100.x.y.z:8765`). This avoids exposing transmitter controls to the public internet or configuring router port forwarding.
 3. **Important Security Note:**
    * Never expose an unauthenticated WaveDeck OS port (`8765`) directly to the public internet without a VPN or an HTTPS/WSS reverse proxy with authentication.
+
+📖 For step-by-step firewall rules, Tailscale VPN setup, and HTTPS voice notes, see **[docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md)**.
