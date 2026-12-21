@@ -87,7 +87,7 @@ sleep 2.2
 python3 plugins/cw_decoder.py &
 PIDS+=($!)
 
-python3 plugins/ft8_decoder.py $EXTRA_ARGS &
+python3 plugins/ft8_decoder.py &
 PIDS+=($!)
 
 python3 plugins/js8_spots.py &

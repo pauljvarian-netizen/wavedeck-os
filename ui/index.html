@@ -245,7 +245,7 @@
         <button id="nb-btn" onclick="toggleDsp('nb', 'set_nb')">NB</button>
         <button id="nr-btn" onclick="toggleDsp('nr', 'set_nr')">DNR</button>
         <button id="rem-aud-btn" onclick="toggleRemoteAudio()" title="Optional on-demand 16 kHz WebAudio RX/TX stream">Remote Voice: OFF</button>
-        <button id="rem-ptt-btn" style="display:none; background:#da3633; color:#fff; border-color:#f85149;" onmousedown="startRemoteVoiceTx()" onmouseup="stopRemoteVoiceTx()" ontouchstart="event.preventDefault(); startRemoteVoiceTx()" ontouchend="stopRemoteVoiceTx()">Hold PTT (Voice)</button>
+        <button id="rem-ptt-btn" style="display:none; background:#da3633; color:#fff; border-color:#f85149;" onclick="toggleRemoteVoiceTx()">Voice PTT: OFF</button>
       </div>
     </div>
   </div>
@@ -1193,7 +1193,7 @@
   let remoteAudioEnabled = false, remoteVoiceTxActive = false, remAudioCtx = null, remNextPlayTime = 0, remMicStream = null, remMicNode = null;
 
   function playRemotePcmFrame(sampleRate, int16Samples) {
-    if (!remoteAudioEnabled || !remAudioCtx || remoteVoiceTxActive) return;
+    if (!remoteAudioEnabled || !remAudioCtx || remoteVoiceTxActive) return; 
     if (remAudioCtx.state === "suspended") remAudioCtx.resume();
     const f32 = new Float32Array(int16Samples.length);
     for (let i = 0; i < int16Samples.length; i++) f32[i] = int16Samples[i] / 32768.0;
@@ -1218,7 +1218,7 @@
         if (remAudioCtx.state === "suspended") remAudioCtx.resume();
       } catch (e) { console.error("WebAudio init error:", e); }
       remNextPlayTime = 0;
-      sendCmd({ cmd: "AUDIO_STREAM", enabled: true });
+      sendCmd({ cmd: "AUDIO_STREAM", enabled: true }); 
       if (btn) { btn.textContent = "Remote Voice: ON"; btn.classList.add("active"); }
       if (pttBtn) pttBtn.style.display = "inline-block";
       if (!remMicStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -1283,10 +1283,10 @@
     }
     sendCmd({ cmd: "PTT", tx: false });
   }
+  window.playRemotePcmFrame = playRemotePcmFrame;
   window.toggleRemoteAudio = toggleRemoteAudio;
   window.startRemoteVoiceTx = startRemoteVoiceTx;
-  window.addEventListener('mouseup', stopRemoteVoiceTx);
-  window.addEventListener('blur', stopRemoteVoiceTx);
+    window.toggleRemoteVoiceTx = async function() { const b = document.getElementById('rem-ptt-btn'); if (remoteVoiceTxActive) { stopRemoteVoiceTx(); if (b) b.textContent = 'Voice PTT: OFF'; } else { await startRemoteVoiceTx(); if (remoteVoiceTxActive && b) b.textContent = 'Voice PTT: ON (TX)'; } };
   window.stopRemoteVoiceTx = stopRemoteVoiceTx;
 
   document.addEventListener("keydown", (e) => {

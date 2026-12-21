@@ -130,7 +130,7 @@ class AudioEngine:
             if self._tx_proc is None or self._tx_proc.poll() is not None:
                 try:
                     self._tx_proc = subprocess.Popen(
-                        ["aplay", "-D", "default", "-f", "S16_LE", "-r", str(self.sample_rate), "-c", "1", "-t", "raw", "-q"],
+                        ["paplay", "--raw", "--format=s16le", f"--rate={self.sample_rate}", "--channels=1"],
                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
                 except Exception as e:
