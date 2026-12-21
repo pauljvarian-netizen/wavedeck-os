@@ -136,6 +136,7 @@
         </select>
         <a href="/?custom=1" target="_blank" style="text-decoration:none;"><button type="button" title="Open Customizable Drag-and-Drop Workspace in New Tab">Custom</button></a>
         <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
+        <button id="guide-btn" onclick="toggleGuideDrawer()" style="border-color:#388bfd; color:#58a6ff; font-weight:700;" title="In-Cockpit Quick-Start Guide, Hotkeys & Interactive Tour">? Guide</button>
         <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
@@ -1492,6 +1493,169 @@ function saveSetupModal() {
     if (saved.grid) setGridLayout(saved.grid);
   }
 })();
+
+  // --- In-Cockpit Quick-Start Drawer & 4-Step Spotlight Tour ---
+  const TOUR_STEPS = [
+    { el: "#vfo-display", title: "1. Direct VFO & Type-to-Tune", desc: "Scroll your mouse wheel over any VFO digit to step smoothly, or just type numbers on your keyboard (e.g., 14074 + Enter) to QSY." },
+    { el: "#card-rf", title: "2. 60 FPS Panadapter & Skimmer", desc: "Click anywhere on the RF waterfall to tune immediately, or toggle Skimmer: ON to spot active CW/DIGI/SSB signals across 2 MHz." },
+    { el: "#card-plugins", title: "3. Built-In Digital Decoders & QLog", desc: "Pick CW, FT8, FT4, WSPR, PSK31, or RTTY—Auto-Rig Mode sets your radio automatically. Click any decoded callsign to stage a reply and log to QLog." },
+    { el: "#rem-aud-btn", title: "4. On-Demand Remote Voice & Safety", desc: "Click Remote Voice: ON to stream 16 kHz WebAudio RX/TX over LAN or Tailscale. Press Esc anytime for instant emergency TX abort." }
+  ];
+  let _tourIdx = 0;
+  let _tourHighlighted = null;
+
+  function toggleGuideDrawer(forceState) {
+    const d = document.getElementById("guide-drawer");
+    if (!d) return;
+    const show = (typeof forceState === "boolean") ? forceState : (d.style.display === "none" || !d.style.display);
+    d.style.display = show ? "flex" : "none";
+  }
+
+  function showGuideTab(tab) {
+    ["flow", "keys", "safe"].forEach((t) => {
+      const pane = document.getElementById("gtab-" + t);
+      const btn = document.getElementById("gtab-btn-" + t);
+      if (pane) pane.style.display = (t === tab) ? "block" : "none";
+      if (btn) btn.classList.toggle("active", t === tab);
+    });
+  }
+
+  function _clearTourHighlight() {
+    if (_tourHighlighted) {
+      _tourHighlighted.style.outline = "";
+      _tourHighlighted.style.outlineOffset = "";
+      _tourHighlighted = null;
+    }
+  }
+
+  function _renderTourStep() {
+    _clearTourHighlight();
+    const step = TOUR_STEPS[_tourIdx];
+    const box = document.getElementById("tour-box");
+    if (!step || !box) return;
+    document.getElementById("tour-step-lbl").textContent = `Step ${_tourIdx + 1} of ${TOUR_STEPS.length}`;
+    document.getElementById("tour-title").textContent = step.title;
+    document.getElementById("tour-desc").textContent = step.desc;
+    document.getElementById("tour-next-btn").textContent = (_tourIdx === TOUR_STEPS.length - 1) ? "Finish ✓" : "Next →";
+    box.style.display = "block";
+    const target = document.querySelector(step.el);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.style.outline = "3px solid #58a6ff";
+      target.style.outlineOffset = "4px";
+      _tourHighlighted = target;
+    }
+  }
+
+  function startCockpitTour(manual) {
+    if (manual) toggleGuideDrawer(false);
+    _tourIdx = 0;
+    _renderTourStep();
+  }
+
+  function nextCockpitTourStep() {
+    if (_tourIdx + 1 < TOUR_STEPS.length) {
+      _tourIdx++;
+      _renderTourStep();
+    } else {
+      endCockpitTour();
+    }
+  }
+
+  function endCockpitTour() {
+    _clearTourHighlight();
+    const box = document.getElementById("tour-box");
+    if (box) box.style.display = "none";
+    localStorage.setItem("wavedeck_tour_seen_v1", "1");
+  }
+
+  window.toggleGuideDrawer = toggleGuideDrawer;
+  window.showGuideTab = showGuideTab;
+  window.startCockpitTour = startCockpitTour;
+  window.nextCockpitTourStep = nextCockpitTourStep;
+  window.endCockpitTour = endCockpitTour;
+
+  if (!localStorage.getItem("wavedeck_tour_seen_v1")) {
+    setTimeout(() => startCockpitTour(false), 1200);
+  }
+
 </script>
+
+<div id="guide-drawer" style="display:none; position:fixed; top:0; right:0; width:380px; max-width:92vw; height:100vh; background:#0d1117; border-left:1px solid #30363d; box-shadow:-8px 0 28px rgba(0,0,0,0.75); z-index:9998; flex-direction:column; color:#e6edf3; font-size:13px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid #30363d; background:#161b22;">
+    <strong style="font-size:14px; color:#58a6ff;">WaveDeck OS — Cockpit Guide</strong>
+    <div style="display:flex; gap:6px;">
+      <button onclick="startCockpitTour(true)" style="background:#1f6feb; color:#fff; border-color:#388bfd; font-size:11px;">Start 20s Tour</button>
+      <button onclick="toggleGuideDrawer(false)" style="font-size:11px;">✕</button>
+    </div>
+  </div>
+  <div style="display:flex; gap:4px; padding:8px 12px; border-bottom:1px solid #21262d; background:#0b0f14;">
+    <button id="gtab-btn-flow" class="active" onclick="showGuideTab('flow')" style="flex:1; font-size:11px;">Workflows</button>
+    <button id="gtab-btn-keys" onclick="showGuideTab('keys')" style="flex:1; font-size:11px;">Hotkeys &amp; Mouse</button>
+    <button id="gtab-btn-safe" onclick="showGuideTab('safe')" style="flex:1; font-size:11px;">Safety &amp; Remote</button>
+  </div>
+  <div style="padding:14px; overflow-y:auto; flex:1; line-height:1.5;">
+    <div id="gtab-flow">
+      <div style="margin-bottom:12px; padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
+        <strong style="color:#3fb950;">1. Digital Modes (FT8 / JS8 / CW / PSK)</strong>
+        <ul style="margin:6px 0 0 16px; padding:0; color:#c9d1d9;">
+          <li>Pick a decoder in <strong>Plugins</strong>—<em>Auto-Rig Mode</em> sets <code>DATA-U</code> or <code>CW-U</code> automatically.</li>
+          <li>Click any decoded callsign in the green box to auto-fill <strong>QLog</strong> and stage a reply.</li>
+          <li>Adjust <strong>Drive</strong> so your transceiver's <strong>ALC stays 0–2</strong>.</li>
+        </ul>
+      </div>
+      <div style="margin-bottom:12px; padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
+        <strong style="color:#58a6ff;">2. Panadapter &amp; Wideband Skimmer</strong>
+        <ul style="margin:6px 0 0 16px; padding:0; color:#c9d1d9;">
+          <li>Click anywhere on the RF waterfall to QSY immediately, or scroll your mouse wheel over VFO digits.</li>
+          <li>Enable <strong>Skimmer: ON</strong> to spot active CW, DIGI, and SSB signals across 2 MHz—click any spot badge to jump there.</li>
+        </ul>
+      </div>
+      <div style="padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
+        <strong style="color:#d2a8ff;">3. Customizing Your Cockpit</strong>
+        <ul style="margin:6px 0 0 16px; padding:0; color:#c9d1d9;">
+          <li>Use the top-right <strong>Theme</strong> menu (including <em>Nixie Tube</em>) and <strong>Layout</strong> presets (<em>Contest</em>, <em>Digital</em>).</li>
+          <li>Click <strong>Custom</strong> for a blank drag-and-drop faceplate builder.</li>
+        </ul>
+      </div>
+    </div>
+    <div id="gtab-keys" style="display:none;">
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <tr style="border-bottom:1px solid #21262d;"><td style="padding:6px 4px;"><code>0–9</code> + <code>Enter</code></td><td style="padding:6px 4px; color:#8b949e;">Type-to-Tune direct frequency entry (kHz or MHz)</td></tr>
+        <tr style="border-bottom:1px solid #21262d;"><td style="padding:6px 4px;"><code>Up</code> / <code>Down</code></td><td style="padding:6px 4px; color:#8b949e;">Step VFO frequency up or down</td></tr>
+        <tr style="border-bottom:1px solid #21262d;"><td style="padding:6px 4px;"><code>M</code></td><td style="padding:6px 4px; color:#8b949e;">Cycle transceiver operating mode</td></tr>
+        <tr style="border-bottom:1px solid #21262d;"><td style="padding:6px 4px;"><code>Esc</code></td><td style="padding:6px 4px; color:#ff7b72;">Emergency TX Abort (forces PTT OFF immediately)</td></tr>
+        <tr><td style="padding:6px 4px;"><code>Mouse Wheel</code></td><td style="padding:6px 4px; color:#8b949e;">Hover over any VFO digit or waterfall to tune smoothly</td></tr>
+      </table>
+    </div>
+    <div id="gtab-safe" style="display:none;">
+      <div style="margin-bottom:12px; padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
+        <strong style="color:#ffa657;">On-Demand Remote Voice</strong>
+        <p style="margin:6px 0 0; color:#c9d1d9;">Click <strong>Remote Voice: OFF → ON</strong> to stream 16 kHz WebAudio RX/TX over LAN or Tailscale. Zero bandwidth or CPU is used while OFF.</p>
+      </div>
+      <div style="padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
+        <strong style="color:#ff7b72;">Hardware &amp; TX Watchdogs</strong>
+        <ul style="margin:6px 0 0 16px; padding:0; color:#c9d1d9;">
+          <li><strong>3.0s Heartbeat Watchdog:</strong> Browser PTT sends 1s keepalives; if Wi-Fi drops, the daemon unkeys automatically.</li>
+          <li><strong>180s TOT Limit:</strong> Hard ceiling prevents stuck transmitters.</li>
+          <li><strong>Clean Exit:</strong> Always click <strong>Shutdown</strong> (or close all tabs for 60s) to release USB/SDR ports cleanly.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tour-box" style="display:none; position:fixed; bottom:22px; right:22px; width:340px; max-width:90vw; background:#161b22; border:2px solid #388bfd; border-radius:10px; padding:14px; box-shadow:0 12px 32px rgba(0,0,0,0.85); z-index:10000; color:#e6edf3;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <span id="tour-step-lbl" style="font-size:11px; font-weight:700; color:#58a6ff; text-transform:uppercase;">Step 1 of 4</span>
+    <button onclick="endCockpitTour()" style="font-size:11px; padding:2px 6px;">Skip Tour</button>
+  </div>
+  <div id="tour-title" style="font-weight:700; font-size:14px; margin-bottom:4px;"></div>
+  <div id="tour-desc" style="font-size:12px; color:#c9d1d9; line-height:1.45; margin-bottom:10px;"></div>
+  <div style="display:flex; justify-content:flex-end; gap:6px;">
+    <button id="tour-next-btn" onclick="nextCockpitTourStep()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Next →</button>
+  </div>
+</div>
+
 </body>
 </html>
