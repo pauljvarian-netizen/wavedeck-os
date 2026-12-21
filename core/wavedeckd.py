@@ -335,6 +335,11 @@ class WaveDeckDaemon:
         self.port = port
         self.clients: Set[Any] = set()
         self.tx_owner: Optional[Any] = None
+        self.tx_started_at: Optional[float] = None
+        self.tx_last_heartbeat: Optional[float] = None
+        self.tx_require_heartbeat: bool = False
+        self.tx_heartbeat_timeout: float = 3.0
+        self.tx_max_duration: float = 180.0
         self.ui_clients: Set[Any] = set()
         self._idle_task: Optional[asyncio.Task] = None
         self._stop_event: Optional[asyncio.Event] = None
@@ -385,13 +390,21 @@ class WaveDeckDaemon:
                     self.sdr.set_gain(float(msg["gain_db"]), persist=True)
                 elif cmd == "PTT" and "tx" in msg:
                     want_tx = bool(msg["tx"])
+                    now = time.monotonic()
                     if self.sdr:
                         self.sdr.tx_muted = want_tx
                     if want_tx:
-                        await self.broadcast_json("rig.tx_pre", {"if_output": self.driver.state["if_output"]})
+                        if not self.driver.state.get("tx"):
+                            await self.broadcast_json("rig.tx_pre", {"if_output": self.driver.state["if_output"]})
+                            self.tx_started_at = now
                         self.tx_owner = ws
+                        self.tx_last_heartbeat = now
+                        self.tx_require_heartbeat = bool(msg.get("heartbeat", False))
                     else:
                         self.tx_owner = None
+                        self.tx_started_at = None
+                        self.tx_last_heartbeat = None
+                        self.tx_require_heartbeat = False
                     self.driver.set_ptt(want_tx)
                 elif cmd == "RIG_ACTION" and "action" in msg:
                     act = str(msg["action"])
@@ -414,6 +427,8 @@ class WaveDeckDaemon:
                     saved = save_station_config(msg["config"])
                     await self.broadcast_json("setup.saved", {"config": saved})
                 elif cmd == "PING":
+                    if self.driver.state.get("tx") and self.tx_owner == ws:
+                        self.tx_last_heartbeat = time.monotonic()
                     await ws.send(json.dumps({"event": "PONG", "ts": time.time()}))
         except websockets.exceptions.ConnectionClosed:
             pass
@@ -431,6 +446,9 @@ class WaveDeckDaemon:
                 if self.sdr:
                     self.sdr.tx_muted = False
                 self.tx_owner = None
+                self.tx_started_at = None
+                self.tx_last_heartbeat = None
+                self.tx_require_heartbeat = False
                 await self.broadcast_json("rig.state", self.driver.state)
 
     async def _auto_idle_exit(self, sec: float = 60.0) -> None:
@@ -442,8 +460,32 @@ class WaveDeckDaemon:
         except asyncio.CancelledError:
             pass
 
+    async def _enforce_tx_watchdogs(self) -> None:
+        if not self.driver.state.get("tx"):
+            return
+        now = time.monotonic()
+        reason = None
+        if self.tx_require_heartbeat and self.tx_last_heartbeat is not None:
+            if (now - self.tx_last_heartbeat) > self.tx_heartbeat_timeout:
+                reason = f"TX heartbeat timeout ({self.tx_heartbeat_timeout:.1f}s without PING)"
+        if not reason and self.tx_started_at is not None:
+            if (now - self.tx_started_at) > self.tx_max_duration:
+                reason = f"Max TX duration exceeded ({self.tx_max_duration:.0f}s TOT limit)"
+        if reason:
+            log.warning(f"WATCHDOG TRIGGERED: {reason} — forcing PTT OFF!")
+            self.driver.set_ptt(False)
+            if self.sdr:
+                self.sdr.tx_muted = False
+            self.tx_owner = None
+            self.tx_started_at = None
+            self.tx_last_heartbeat = None
+            self.tx_require_heartbeat = False
+            await self.broadcast_json("rig.watchdog", {"reason": reason})
+            await self.broadcast_json("rig.state", self.driver.state)
+
     async def poll_loop(self) -> None:
         while True:
+            await self._enforce_tx_watchdogs()
             state = self.driver.poll()
             if self.audio:
                 state["audio_rx_db"] = self.audio.rx_db
