@@ -118,3 +118,77 @@ MIT License — Free to use, modify, and extend.
 
 ### Synthetic Decoder Verification (`scripts/test_decoders.py`)
 Run `python3 scripts/test_decoders.py` anytime (no radio required) to verify CW, BPSK31, and RTTY DSP decoding against synthetic noisy/offset test signals.
+
+## Supported Transceivers & CAT Architecture
+
+WaveDeck OS uses a **zero-Hamlib, declarative YAML rig profile engine**. Instead of relying on external daemon wrappers (`rigctld`/`flrig`) or hardcoded C backends, transceivers inherit from **4 master CAT protocol bases** and override only their model-specific differences.
+
+### 4 Master CAT Protocol Bases
+
+1. **Yaesu Extended ASCII (`yaesu_ascii`)** — Modern semicolon-terminated ASCII commands (`FA;`, `MD0;`, `TX;`) with S-meter, power, SWR, and VFO A/B control.
+2. **Kenwood / Elecraft / Xiegu ASCII (`kenwood_ascii`)** — Semicolon-terminated Kenwood-style ASCII commands (`FA;`, `MD;`, `TX;`, `RX;`) adapted for Kenwood, Elecraft, and Xiegu framing variations.
+3. **Icom CI-V Binary (`icom_civ`)** — Framed binary protocol (`FE FE <to> <from> <cmd> ... FD`) supporting BCD frequency encoding, mode bytes, and configurable CI-V hex addresses.
+4. **Yaesu Legacy 5-Byte Binary (`yaesu_ft8x7`)** — Fixed 5-byte BCD/opcode packets used by classic FT-817/857/897 series transceivers.
+
+### Transceiver Compatibility Matrix (19 Radios)
+
+| Manufacturer | Model | Profile File | Protocol Base | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Yaesu** | FTdx10 | `rigs/ftdx10.yaml` | `yaesu_ascii` | Verified Hardware |
+| **Yaesu** | FT-710 | `rigs/ft710.yaml` | `yaesu_ascii` | Supported |
+| **Yaesu** | FT-991A | `rigs/ft991a.yaml` | `yaesu_ascii` | Supported |
+| **Yaesu** | FTdx101D / MP | `rigs/ftdx101.yaml` | `yaesu_ascii` | Supported |
+| **Yaesu** | FT-891 | `rigs/ft891.yaml` | `yaesu_ascii` | Supported |
+| **Yaesu** | FT-817 / FT-818 | `rigs/ft817.yaml` | `yaesu_ft8x7` | Supported |
+| **Yaesu** | FT-857D / FT-897D | `rigs/ft857.yaml` | `yaesu_ft8x7` | Supported |
+| **Icom** | IC-7300 | `rigs/ic7300.yaml` | `icom_civ` | Supported |
+| **Icom** | IC-705 | `rigs/ic705.yaml` | `icom_civ` | Supported |
+| **Icom** | IC-7610 | `rigs/ic7610.yaml` | `icom_civ` | Supported |
+| **Icom** | IC-9700 | `rigs/ic9700.yaml` | `icom_civ` | Supported |
+| **Icom** | IC-7100 | `rigs/ic7100.yaml` | `icom_civ` | Supported |
+| **Kenwood** | TS-590SG | `rigs/ts590sg.yaml` | `kenwood_ascii` | Supported |
+| **Kenwood** | TS-890S | `rigs/ts890s.yaml` | `kenwood_ascii` | Supported |
+| **Kenwood** | TS-480SAT / HX | `rigs/ts480.yaml` | `kenwood_ascii` | Supported |
+| **Elecraft** | K3 / K3S | `rigs/k3.yaml` | `kenwood_ascii` | Supported |
+| **Elecraft** | KX2 / KX3 | `rigs/kx3.yaml` | `kenwood_ascii` | Supported |
+| **Xiegu** | G90 | `rigs/xiegu_g90.yaml` | `kenwood_ascii` | Supported |
+| **Xiegu** | X6100 | `rigs/xiegu_x6100.yaml` | `kenwood_ascii` | Supported |
+
+### Adding a New Radio with `extends:` (Contributor Guide)
+
+You do not need to write Python to add support for a new transceiver. Create a new file in `rigs/<model>.yaml` and inherit from an existing profile or one of the 4 master protocol bases using `extends:`:
+
+```yaml
+# Example: rigs/ft710.yaml
+extends: ftdx10.yaml
+
+meta:
+  manufacturer: Yaesu
+  model: FT-710
+  description: "Yaesu FT-710 HF/50MHz SDR Transceiver"
+
+serial:
+  baudrate: 38400
+
+# Override only the commands or mode mappings that differ from the base profile
+modes:
+  DATA-U: "MD0C;"
+  DATA-L: "MD08;"
+```
+
+For CI-V radios, specify your transceiver's default hex address under `civ:`:
+
+```yaml
+# Example: rigs/ic705.yaml
+extends: ic7300.yaml
+
+meta:
+  manufacturer: Icom
+  model: IC-705
+
+civ:
+  rig_address: 0xA4
+  controller_address: 0xE0
+```
+
+See `docs/RIG_PROFILE_SPEC.md` for the full schema reference.
