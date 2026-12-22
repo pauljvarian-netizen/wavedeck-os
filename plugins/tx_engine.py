@@ -76,19 +76,22 @@ def synth_ft8(text: str, base_hz: float = 1500.0, tx_gain: float = 0.12) -> np.n
     if len(tones_str) != 79 or not tones_str.isdigit():
         raise ValueError(f"Invalid ft8code symbols: {tones_str}")
     tones = np.array([int(c) for c in tones_str], dtype=np.float64)
-    sps = 1280  # 8000 Hz / 6.25 baud = 1280 samples/symbol (12.64s total)
+    sps = 1920  # 12000 Hz / 6.25 baud = 1920 samples/symbol (12.64s total)
+    fs_ft8 = 12000.0
     freq_seq = np.repeat(base_hz + tones * 6.25, sps)
-    # Gaussian smoothing (BT=2.0 -> sigma ~ 0.16 symbol) for clean 8-GFSK spectrum
-    k_len = 257
+    k_len = 385
     t_k = np.linspace(-1.5, 1.5, k_len)
     gauss = np.exp(-0.5 * (t_k / 0.35) ** 2); gauss /= np.sum(gauss)
-    freq_smooth = np.convolve(freq_seq, gauss, mode="same")
-    phase = np.cumsum(2.0 * np.pi * freq_smooth / FS)
-    sig = tx_gain * np.sin(phase)
-    ramp = int(FS * 0.015)
+    padded = np.pad(freq_seq, k_len // 2, mode="edge")
+    freq_smooth = np.convolve(padded, gauss, mode="valid")[:len(freq_seq)]
+    phase = np.cumsum(2.0 * np.pi * freq_smooth / fs_ft8)
+    sig12 = tx_gain * np.sin(phase)
+    ramp = int(fs_ft8 * 0.015)
     win = 0.5 * (1.0 - np.cos(np.pi * np.arange(ramp) / ramp))
-    sig[:ramp] *= win; sig[-ramp:] *= win[::-1]
-    return sig.astype(np.float32)
+    sig12[:ramp] *= win; sig12[-ramp:] *= win[::-1]
+    t12 = np.arange(len(sig12)) / fs_ft8
+    t8 = np.arange(int(len(sig12) * (FS / fs_ft8))) / float(FS)
+    return np.interp(t8, t12, sig12).astype(np.float32)
 
 def synth_cw(text: str, hz: float = 700.0, wpm: int = 20, tx_gain: float = 0.12) -> np.ndarray:
     dit = int(FS * (1.2 / wpm))
@@ -205,7 +208,7 @@ async def run_plugin(ws_url: str):
             ev = json.loads(raw); en = ev.get("event", ""); ed = ev.get("data") or {}
             if en == "modem.tx_offset":
                 tx_hz = float(ed.get("hz", tx_hz))
-                gain = max(0.005, min(0.40, float(ed.get("gain", 0.12))))
+                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12))))
             elif en == "modem.tx_abort":
                 abort_ev.set()
                 await ws.send(json.dumps({"cmd": "RIG_ACTION", "action": "cw_abort"}))
@@ -214,7 +217,7 @@ async def run_plugin(ws_url: str):
             elif en == "modem.tx":
                 mode = str(ed.get("mode", "CW")).upper()
                 text = str(ed.get("text", "")).strip()
-                gain = max(0.005, min(0.40, float(ed.get("gain", 0.12))))
+                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12))))
                 hz = float(ed.get("hz", tx_hz))
                 if not text: continue
                 await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": f"\n[{mode} TX] {text}\n"}}))
@@ -241,8 +244,8 @@ async def run_plugin(ws_url: str):
                     async def ft8_tx_seq(msg_txt=text, tone_hz=hz, max_c=cycles, drv=gain):
                         wav = synth_ft8(msg_txt, tone_hz, drv)
                         for c in range(1, max_c + 1):
-                            wait_s = 15.0 - (time.time() % 15.0)
-                            if wait_s < 0.3: wait_s += 15.0
+                            rem = time.time() % 15.0
+                            wait_s = 0.05 if (c == 1 and rem <= 1.2) else (15.0 - rem)
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
                                 "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
                             try:

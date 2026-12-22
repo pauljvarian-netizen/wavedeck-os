@@ -23,7 +23,7 @@
 * **One-Click Desktop Launchers (`launchers/` & `scripts/`):**
   * `launchers/install_linux_desktop.sh`, `launchers/start_wavedeck.sh`, and `launchers/stop_wavedeck.sh` for silent background startup and browser launch
   * `scripts/setup_linux_permissions.sh` (optional `dialout` group + passwordless `sdrplay` service refresh) and TTY-aware `scripts/start.sh`
-  * Windows 10/11 community-tested launchers (`launchers/start_wavedeck.bat` and `launchers/start_wavedeck_silent.vbs`)
+  * Windows 10/11 one-click setup (`launchers/setup_windows.bat`), launchers (`start_wavedeck.bat`, `stop_wavedeck.bat`, `start_wavedeck_silent.vbs`), and OS-gated `sounddevice` RX/TX audio (`os.name == "nt"`)
 * **Browser Cockpit (`ui/`):**
   * **Damped-Needle Analog Telemetry Meter (`ui/analog_meter.js`):** 60 FPS spring-damped S / Power / SWR meter with peak hold and `AUTO / S-METER / POWER / SWR` scale switching
   * **Themes, Ergonomics & Safety (`ui/index.html` & `core/setup_manager.py`):**
