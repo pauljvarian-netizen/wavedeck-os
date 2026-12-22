@@ -959,7 +959,8 @@
         const c = msg.data.config || {};
         if (c.callsign) { document.getElementById("my-call").value = c.callsign; localStorage.setItem("wavedeck_mycall", c.callsign); }
         if (c.grid) { document.getElementById("my-grid").value = c.grid; localStorage.setItem("wavedeck_mygrid", c.grid); }
-        document.getElementById("set-status").textContent = "Saved! Callsign & grid applied immediately (restart WaveDeck OS to apply new serial/SDR hardware).";
+        document.getElementById("set-status").textContent = "Saved & applied! (Restart WaveDeck OS if you changed serial port or SDR driver.)";
+        setTimeout(() => closeSetupModal(), 900);
         return;
       }
       if (msg.event === "qlog.logged") {
@@ -1415,6 +1416,10 @@
         <label>Station Callsign<input id="set-call" type="text" maxlength="12" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
         <label>Grid Square<input id="set-grid" type="text" maxlength="6" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
       </div>
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding-top:2px;">
+        <input id="set-rigctld" type="checkbox" checked style="width:15px; height:15px; accent-color:var(--accent);">
+        <span>Enable <strong>rigctld</strong> TCP Bridge (<code>127.0.0.1:4532</code> — Nexus, OpenHamClock, WSJT-X)</span>
+      </label>
       <div id="set-status" style="color:#3fb950; font-size:11px; min-height:15px;"></div>
       <div class="row" style="justify-content:flex-end; gap:8px;">
         <button onclick="closeSetupModal()">Cancel</button>
@@ -1445,6 +1450,7 @@ function populateSetupModal(info) {
   document.getElementById("set-sdr").value = cfg.sdr_driver || "sdrplay";
   document.getElementById("set-call").value = (cfg.callsign && cfg.callsign !== "N0CALL") ? cfg.callsign : (document.getElementById("my-call").value || "N0CALL");
   document.getElementById("set-grid").value = (cfg.grid && cfg.grid !== "FN31") ? cfg.grid : (document.getElementById("my-grid").value || "FN31");
+  document.getElementById("set-rigctld").checked = cfg.rigctld_enabled !== false;
   if (!info.configured && (document.getElementById("my-call").value || "N0CALL") === "N0CALL") {
     document.getElementById("setup-modal").style.display = "flex";
   }
@@ -1463,7 +1469,8 @@ function saveSetupModal() {
     sdr_driver: document.getElementById("set-sdr").value,
     callsign: document.getElementById("set-call").value,
     grid: document.getElementById("set-grid").value,
-    sim_mode: isSim
+    sim_mode: isSim,
+    rigctld_enabled: document.getElementById("set-rigctld").checked
   }}));
 }
 </script>

@@ -454,6 +454,10 @@ class WaveDeckDaemon:
                     await ws.send(json.dumps({"v": 1, "event": "setup.info", "data": get_setup_payload()}))
                 elif cmd == "SAVE_SETUP" and "config" in msg:
                     saved = save_station_config(msg["config"])
+                    if saved.get("rigctld_enabled", True):
+                        await self.rigctl.start()
+                    else:
+                        await self.rigctl.stop()
                     await self.broadcast_json("setup.saved", {"config": saved})
                 elif cmd == "AUDIO_STREAM":
                     if bool(msg.get("enabled", False)):
@@ -576,7 +580,10 @@ class WaveDeckDaemon:
         httpd = ThreadingHTTPServer((self.host, 8080), handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         log.info(f"WaveDeck Cockpit UI serving on http://{self.host}:8080")
-        await self.rigctl.start()
+        if getattr(self, "rigctld_enabled", True):
+            await self.rigctl.start()
+        else:
+            log.info("Hamlib rigctld bridge disabled by config/CLI")
         log.info(f"WaveDeck Event Bus listening on ws://{self.host}:{self.port}")
         self._stop_event = asyncio.Event()
         try:
@@ -603,6 +610,7 @@ def main() -> None:
     parser.add_argument("--port", default=None, help="Override serial port (e.g. /dev/ttyUSB0)")
     parser.add_argument("--sim", action="store_true", help="Run in hardware-free simulation mode")
     parser.add_argument("--no-sdr", action="store_true", help="Disable SDR spectrum engine")
+    parser.add_argument("--no-rigctld", action="store_true", help="Disable built-in rigctld TCP bridge (127.0.0.1:4532)")
     parser.add_argument("--sdr-driver", default="sdrplay", help="SoapySDR driver name (default: sdrplay)")
     parser.add_argument("--trace", default=None, help="Log raw CAT traffic to a diagnostic file")
     parser.add_argument("--host", default="127.0.0.1", help="WebSocket bind host")
@@ -627,6 +635,7 @@ def main() -> None:
     audio_cfg = driver.profile.get("audio", {})
     audio = AudioEngine(device_match=audio_cfg.get("device_match", "USB AUDIO  CODEC"), sample_rate=int(audio_cfg.get("sample_rate", 48000)), sim=args.sim)
     daemon = WaveDeckDaemon(driver, sdr=sdr, audio=audio, host=args.host, port=args.ws_port)
+    daemon.rigctld_enabled = False if args.no_rigctld else bool(saved_cfg.get("rigctld_enabled", True))
     try:
         asyncio.run(daemon.run())
     except KeyboardInterrupt:

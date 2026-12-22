@@ -23,6 +23,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "sim_mode": False,
     "callsign": "N0CALL",
     "grid": "FN31",
+    "rigctld_enabled": True,
 }
 
 def load_station_config() -> Dict[str, Any]:
@@ -44,6 +45,7 @@ def save_station_config(updates: Dict[str, Any]) -> Dict[str, Any]:
     cfg["callsign"] = str(cfg.get("callsign", "N0CALL")).strip().upper() or "N0CALL"
     cfg["grid"] = str(cfg.get("grid", "FN31")).strip().upper() or "FN31"
     cfg["sim_mode"] = bool(cfg.get("sim_mode", False))
+    cfg["rigctld_enabled"] = bool(cfg.get("rigctld_enabled", True))
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     CONFIG_PATH.write_text(json.dumps(cfg, indent=2, sort_keys=True))
     return cfg

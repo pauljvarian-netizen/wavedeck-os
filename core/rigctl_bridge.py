@@ -50,18 +50,29 @@ class RigctlBridge:
         self.host = host
         self.port = port
         self.server: Optional[asyncio.AbstractServer] = None
+        self._writers = set()
 
     async def start(self) -> None:
+        if self.server is not None:
+            return
         self.server = await asyncio.start_server(self._handle_conn, self.host, self.port)
         log.info(f"Hamlib rigctld bridge listening on {self.host}:{self.port}")
 
     async def stop(self) -> None:
-        if self.server:
+        if self.server is not None:
             self.server.close()
+            for w in list(self._writers):
+                try:
+                    w.close()
+                except Exception:
+                    pass
             await self.server.wait_closed()
+            self.server = None
+            log.info(f"Hamlib rigctld bridge stopped on {self.host}:{self.port}")
 
     async def _handle_conn(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = writer.get_extra_info("peername")
+        self._writers.add(writer)
         log.info(f"External app connected to rigctld bridge: {peer}")
         try:
             while not reader.at_eof():
@@ -77,6 +88,7 @@ class RigctlBridge:
         except (ConnectionResetError, BrokenPipeError):
             pass
         finally:
+            self._writers.discard(writer)
             writer.close()
             log.info(f"External app disconnected from rigctld bridge: {peer}")
 
