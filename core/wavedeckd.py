@@ -104,14 +104,16 @@ class RigDriver:
 
         baud = int(self.transport.get("baud_rate", 38400))
         timeout = float(self.transport.get("timeout_ms", 250)) / 1000.0
-        self.ser = serial.Serial(
-            port=self.port_name,
-            baudrate=baud,
-            bytesize=serial.EIGHTBITS,
-            parity=serial.PARITY_NONE,
-            stopbits=serial.STOPBITS_ONE,
-            timeout=timeout,
-        )
+        self.ser = serial.Serial()
+        self.ser.port = self.port_name
+        self.ser.baudrate = baud
+        self.ser.bytesize = serial.EIGHTBITS
+        self.ser.parity = serial.PARITY_NONE
+        self.ser.stopbits = serial.STOPBITS_ONE
+        self.ser.timeout = timeout
+        self.ser.dtr = False
+        self.ser.rts = False
+        self.ser.open()
         self.ser.reset_input_buffer()
         audio_hint = self.profile.get("audio", {}).get("device_match", "")
         if audio_hint:
