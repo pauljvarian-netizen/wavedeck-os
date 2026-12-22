@@ -444,6 +444,10 @@ class WaveDeckDaemon:
                     log.info("Shutdown requested by UI — releasing hardware...")
                     if self.driver.state.get("tx"): self.driver.set_ptt(False)
                     await self.broadcast_json("bus.shutdown", {"reason": "user"})
+                    if os.name == "nt":
+                        stop_bat = Path(__file__).resolve().parent.parent / "launchers" / "stop_wavedeck.bat"
+                        if stop_bat.exists():
+                            subprocess.Popen(["cmd.exe", "/c", str(stop_bat)], creationflags=subprocess.CREATE_NO_WINDOW)
                     if self._stop_event: self._stop_event.set()
                     return
                 elif cmd == "GET_SETUP":
