@@ -543,7 +543,7 @@
     }
     function getTxDriveGain() {
       const pct = Math.max(0, Math.min(100, Number(document.getElementById("tx-drive")?.value ?? 50)));
-      return Number((0.002 * Math.pow(125.0, pct / 100.0)).toFixed(4));
+      return Number((0.005 * Math.pow(170.0, pct / 100.0)).toFixed(4));
     }
     function updateTxDriveUi(pct) {
       const v = Math.max(0, Math.min(100, Number(pct)));
@@ -570,6 +570,16 @@
       const match = rfSpots.find(s => s.call === call);
       const gridMatch = match && (match.text || "").match(/\b([A-R]{2}[0-9]{2})\b/);
       document.getElementById("qlog-grid").value = gridMatch ? gridMatch[1] : "";
+      const txInp = document.getElementById("js8-tx-input");
+      const myCall = (document.getElementById("my-call")?.value || "").trim().toUpperCase();
+      const myGrid4 = ((document.getElementById("my-grid")?.value || "EM64").trim().toUpperCase()).slice(0, 4);
+      if (txInp && myCall && call !== myCall) {
+        if (proto === "FT8" || proto === "FT4") {
+          txInp.value = `${call} ${myCall} ${myGrid4}`;
+        } else if (proto === "CW" || proto === "BPSK31" || proto === "RTTY") {
+          txInp.value = `${call} DE ${myCall} `;
+        }
+      }
     }
     function sendQlogEntry() {
       const call = document.getElementById("qlog-call").value.trim().toUpperCase();
@@ -991,7 +1001,7 @@
               } else { nextMsg = `${caller} ${myCall} ${snrStr}`; }
               if (nextMsg) {
                 const drv = getTxDriveGain();
-                setTimeout(() => sendCmd({cmd:"PUBLISH", event:"modem.tx", data:{mode:"FT8", text:nextMsg, hz:txAudioHz, repeat:3, gain:drv}}), 450);
+                setTimeout(() => sendCmd({cmd:"PUBLISH", event:"modem.tx", data:{mode:"FT8", text:nextMsg, hz:txAudioHz, repeat:3, gain:drv}}), 40);
               }
             }
           }
