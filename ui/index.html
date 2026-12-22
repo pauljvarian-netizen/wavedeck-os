@@ -8,6 +8,17 @@
     body.theme-amber { --bg: #120d06; --card: #1d150a; --sub: #120d06; --border: #4a3519; --text: #ffcf70; --muted: #b88b4a; --accent: #ffb020; --btn: #281d0e; --btn-active: #9e6508; }
     body.theme-steampunk { --bg: #16110e; --card: #241b15; --sub: #17110d; --border: #6e4f32; --text: #f3dfc1; --muted: #b59472; --accent: #e09f5a; --btn: #2f231b; --btn-active: #8c5327; }
     body.theme-field { --bg: #000000; --card: #0a0a0a; --sub: #000000; --border: #666666; --text: #ffffff; --muted: #cccccc; --accent: #ffe600; --btn: #1a1a1a; --btn-active: #0055cc; }
+    body.theme-daylight { --bg: #eef2f6; --card: #ffffff; --sub: #f8fafc; --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #0284c7; --btn: #e2e8f0; --btn-active: #0284c7; }
+    body.theme-paper { --bg: #f4efe6; --card: #fbf8f3; --sub: #efe9dd; --border: #d6ccb8; --text: #292524; --muted: #57534e; --accent: #b45309; --btn: #e7e0d2; --btn-active: #b45309; }
+    body.theme-daylight button.active, body.theme-paper button.active { color: #ffffff; }
+    body.theme-daylight .analog-meter-box, body.theme-paper .analog-meter-box { background: linear-gradient(180deg, var(--card) 0%, var(--sub) 100%); box-shadow: inset 0 1px 4px rgba(0,0,0,0.08); }
+    body.theme-daylight .analog-meter-toolbar, body.theme-paper .analog-meter-toolbar { color: var(--muted); }
+    body.theme-daylight .analog-pill, body.theme-paper .analog-pill { background: var(--btn); color: var(--text); border-color: var(--border); }
+    body.theme-daylight .meter-wrap, body.theme-paper .meter-wrap { background: var(--btn); border-color: var(--border); }
+    body.theme-daylight .badge, body.theme-paper .badge { background: var(--btn); color: var(--text); }
+    body.theme-daylight .badge.good, body.theme-paper .badge.good { color: #15803d; border-color: #16a34a; }
+    body.theme-daylight #decode-box, body.theme-paper #decode-box { background: var(--sub) !important; border-color: var(--border) !important; color: #15803d !important; }
+    body.theme-daylight #reply-box, body.theme-paper #reply-box { background: var(--sub) !important; border-color: var(--accent) !important; color: #92400e !important; }
     body.theme-nixie { --bg: #0e0906; --card: #19100b; --sub: #120b07; --border: #59361e; --text: #ffd7b3; --muted: #b5845d; --accent: #ff771c; --btn: #261810; --btn-active: #b34200; }
     body.theme-nixie .vfo { display: inline-flex; align-items: center; gap: 3px; padding: 6px 10px; background: linear-gradient(180deg, #0b0705 0%, #170e09 100%); border: 1px solid #4d2e19; border-radius: 10px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.85), 0 0 18px rgba(255, 102, 0, 0.14); }
     body.theme-nixie .vfo-digit {
@@ -133,6 +144,8 @@
           <option value="steampunk">Theme: Steampunk Brass</option>
           <option value="field">Theme: Field Day</option>
           <option value="nixie">Theme: Nixie Tube</option>
+          <option value="daylight">Theme: Daylight Shack (Light)</option>
+          <option value="paper">Theme: Field Logbook (Light)</option>
         </select>
         <a href="/?custom=1" target="_blank" style="text-decoration:none;"><button type="button" title="Open Customizable Drag-and-Drop Workspace in New Tab">Custom</button></a>
         <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
