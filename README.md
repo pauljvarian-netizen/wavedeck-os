@@ -75,6 +75,45 @@ Open **`http://127.0.0.1:8080`** in your browser.
 * **Linux:** Run `./launchers/install_linux_desktop.sh` once to create a **WaveDeck OS** shortcut on your Desktop and Application Menu (`launchers/stop_wavedeck.sh` cleanly stops background processes).
 * **Windows 10/11 *(Community-Tested)*:** Double-click `launchers\start_wavedeck_silent.vbs` to launch the daemon silently and open the cockpit in your default browser.
 
+### Windows 10 / 11 Setup Guide
+
+1. **Install Prerequisites (`winget`):**
+   Windows 11 does not ship with Python or Git pre-installed. Open **PowerShell** and run:
+   ```powershell
+   winget install -e --id Python.Python.3.12
+   winget install -e --id Git.Git
+   winget install -e --id JoeTaylor.WSJT-X
+   ```
+   *(WSJT-X provides `jt9.exe` and `wsprd.exe` in `C:\WSJT\wsjtx\bin\` for native FT8/FT4/WSPR decoding. **Close and reopen PowerShell** after installing so Windows reloads your `PATH`.)*
+
+2. **Clone & Create Virtual Environment:**
+   ```powershell
+   git clone https://github.com
+   cd wavedeck-os
+   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+
+3. **Transceiver COM Port Safety (FTdx10 / Dual-UART Radios):**
+   - In Windows **Device Manager** (or `Get-CimInstance Win32_SerialPort`), always select the **Enhanced COM Port** for CAT control.
+   - **Never** select the **Standard COM Port**?it is wired to hardware DTR/RTS PTT/CW keying lines and can key your transmitter when opened.
+
+4. **Dual-Boot Linux / Windows Clock Sync (Required for FT8/FT4):**
+   - Linux stores UTC in the motherboard hardware clock while Windows defaults to Local Time, causing a multi-hour offset and clock drift that breaks FT8's ?1.5s sync window.
+   - Run in an **Administrator PowerShell** to lock Windows to UTC and force an NTP time sync:
+     ```powershell
+     reg add "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v RealTimeIsUniversal /t REG_DWORD /d 1 /f
+     Set-Service w32time -StartupType Automatic
+     Start-Service w32time
+     w32tm /resync /force
+     ```
+
+5. **Launch & Stop:**
+   - Start daemon, plugins, and cockpit browser tab: `.\launchers\start_wavedeck.bat` (or double-click `launchers\start_wavedeck_silent.vbs`).
+   - Stop all background WaveDeck processes: `.\launchers\stop_wavedeck.bat`.
+
 ## Contributing a Radio Profile
 Adding a new transceiver takes ~15 lines of YAML and **zero Python changes**. Point `extends:` to one of the 4 master protocol templates in `rigs/base/` and override only your rig's identity, CI-V hex address (`{civ}`), baud rate, and power/band limits:
 
