@@ -20,6 +20,45 @@ log = logging.getLogger("tx_engine")
 FS = 8000
 INV_VARI = {v: k for k, v in VARICODE.items()}
 
+import shutil
+try:
+    import sounddevice as sd
+except Exception:
+    sd = None
+
+def find_ft8code_bin() -> str:
+    exe = "ft8code.exe" if os.name == "nt" else "ft8code"
+    found = shutil.which(exe) or shutil.which("ft8code")
+    if found:
+        return found
+    for base in ["C:/WSJT/wsjtx/bin", "C:/Program Files/WSJT/wsjtx/bin", "C:/Program Files (x86)/WSJT/wsjtx/bin", "/usr/bin", "/usr/local/bin"]:
+        cand = Path(base) / exe
+        if cand.exists():
+            return str(cand)
+    return exe
+
+def find_codec_output_device(match: str = "USB AUDIO  CODEC"):
+    if sd is None:
+        return None
+    target = " ".join(match.lower().split())
+    try:
+        devices = sd.query_devices()
+        hostapis = sd.query_hostapis()
+        best_idx = None
+        for idx, dev in enumerate(devices):
+            if dev.get("max_output_channels", 0) < 1:
+                continue
+            name_norm = " ".join(str(dev.get("name", "")).lower().split())
+            if target in name_norm or "burr-brown" in name_norm:
+                api_name = str(hostapis[dev["hostapi"]]["name"]).lower()
+                if "mme" in api_name or "alsa" in api_name or "pulse" in api_name or "pipewire" in api_name:
+                    return idx
+                if best_idx is None:
+                    best_idx = idx
+        return best_idx
+    except Exception:
+        return None
+
 def configure_pulse_sink():
     try:
         out = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True, stderr=subprocess.DEVNULL)
@@ -31,7 +70,7 @@ def configure_pulse_sink():
         pass
 
 def synth_ft8(text: str, base_hz: float = 1500.0, tx_gain: float = 0.12) -> np.ndarray:
-    out = subprocess.check_output(["/usr/bin/ft8code", text.upper()], text=True, stderr=subprocess.DEVNULL)
+    out = subprocess.check_output([find_ft8code_bin(), text.upper()], text=True, stderr=subprocess.DEVNULL, creationflags=(subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0))
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     tones_str = "".join(lines[-1].split())
     if len(tones_str) != 79 or not tones_str.isdigit():
@@ -110,7 +149,29 @@ def synth_rtty(text: str, hz: float) -> np.ndarray:
     ph = np.cumsum(2 * np.pi * np.array(freqs) / FS)
     return (tx_gain * np.sin(ph)).astype(np.float32)
 
+def _play_sd_blocking(samples_8k: np.ndarray, dev_idx, abort_ev: asyncio.Event):
+    up48 = np.repeat(samples_8k.astype(np.float32), 6)
+    block = 2400  # 50 ms chunks @ 48 kHz
+    with sd.OutputStream(device=dev_idx, samplerate=48000, channels=1, dtype="float32") as stream:
+        for i in range(0, len(up48), block):
+            if abort_ev.is_set():
+                break
+            stream.write(up48[i:i+block].reshape(-1, 1))
+
 async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
+    if os.name == "nt" and sd is not None:
+        dev_idx = find_codec_output_device()
+        await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": True}}))
+        await ws.send(json.dumps({"cmd": "PTT", "tx": True}))
+        await asyncio.sleep(0.08)
+        try:
+            await asyncio.to_thread(_play_sd_blocking, samples, dev_idx, abort_ev)
+        finally:
+            await asyncio.sleep(0.05)
+            await ws.send(json.dumps({"cmd": "PTT", "tx": False}))
+            await asyncio.sleep(0.25)
+            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
+        return
     configure_pulse_sink()
     pcm = np.clip(samples * 32767.0, -32768, 32767).astype(np.int16).tobytes()
     await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": True}}))
@@ -185,7 +246,7 @@ async def run_plugin(ws_url: str):
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
                                 "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
                             try:
-                                await asyncio.wait_for(abort_ev.wait(), timeout=wait_s + 0.15)
+                                await asyncio.wait_for(abort_ev.wait(), timeout=max(0.05, wait_s - 0.18))
                                 return
                             except asyncio.TimeoutError:
                                 pass

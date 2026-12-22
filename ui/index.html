@@ -308,7 +308,7 @@
       <button onclick="fillTxMacro('73')">73</button>
       <input id="js8-tx-input" type="text" placeholder="Select macro or type TX text..." style="flex:1; min-width:140px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 8px; font-family:ui-monospace, monospace; font-size:12px;" onkeydown="if(event.key==='Enter') sendUnifiedTx()">
       <button onclick="sendUnifiedTx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send TX</button>
-      <label title="Digital TX Audio Drive (adjust so FTdx10 ALC stays 0-2)" style="display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px;">Drive <input id="tx-drive" type="range" min="0.01" max="0.25" step="0.01" value="0.08" style="width:60px;" oninput="document.getElementById('tx-drv-lbl').textContent=Math.round(this.value*100)+'%'; localStorage.setItem('wavedeck_txdrive_v3', this.value);"><span id="tx-drv-lbl">8%</span></label>
+      <label title="Digital TX Audio Drive (adjust so FTdx10 ALC stays 0-2)" style="display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px;">Drive <input id="tx-drive" type="range" min="0" max="100" step="1" value="50" style="width:75px;" oninput="updateTxDriveUi(this.value)"><span id="tx-drv-lbl">50%</span></label>
       <label title="Auto-advance FT8 QSO (CQ -> Report -> RR73 -> QLog)" style="display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px;"><input id="ft8-autoseq" type="checkbox" checked> Auto-Seq</label>
       <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
     </div>
@@ -541,12 +541,22 @@
       }
       inp.focus();
     }
+    function getTxDriveGain() {
+      const pct = Math.max(0, Math.min(100, Number(document.getElementById("tx-drive")?.value ?? 50)));
+      return Number((0.002 * Math.pow(125.0, pct / 100.0)).toFixed(4));
+    }
+    function updateTxDriveUi(pct) {
+      const v = Math.max(0, Math.min(100, Number(pct)));
+      const lbl = document.getElementById("tx-drv-lbl");
+      if (lbl) lbl.textContent = Math.round(v) + "%";
+      localStorage.setItem("wavedeck_txdrive_log_v1", String(v));
+    }
     function sendUnifiedTx() {
       const inp = document.getElementById("js8-tx-input");
       const txt = inp.value.trim();
       if (!txt) return;
       const rep = txt.toUpperCase().startsWith("CQ ") ? 5 : 1;
-      const drv = Number(document.getElementById('tx-drive')?.value || 0.12);
+      const drv = getTxDriveGain();
       sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz, repeat: rep, gain: drv}});
       inp.value = "";
     }
@@ -980,7 +990,7 @@
                 nextMsg = `${caller} ${myCall} R${snrStr}`;
               } else { nextMsg = `${caller} ${myCall} ${snrStr}`; }
               if (nextMsg) {
-                const drv = Number(document.getElementById("tx-drive")?.value || 0.08);
+                const drv = getTxDriveGain();
                 setTimeout(() => sendCmd({cmd:"PUBLISH", event:"modem.tx", data:{mode:"FT8", text:nextMsg, hz:txAudioHz, repeat:3, gain:drv}}), 450);
               }
             }
@@ -1168,7 +1178,7 @@
       if (el) el.style.display = show ? "" : "none";
     }
     const sc = localStorage.getItem("wavedeck_mycall"); if (sc) document.getElementById("my-call").value = sc;
-    const sd = localStorage.getItem("wavedeck_txdrive_v3"); if (sd) { document.getElementById("tx-drive").value = sd; document.getElementById("tx-drv-lbl").textContent = Math.round(sd*100)+"%"; }
+    const sd = localStorage.getItem("wavedeck_txdrive_log_v1"); if (sd !== null) { document.getElementById("tx-drive").value = sd; updateTxDriveUi(sd); } else { updateTxDriveUi(50); }
     const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) document.getElementById("my-grid").value = sg;
     const savedTheme = localStorage.getItem("wavedeck_theme");
     if (savedTheme) {
