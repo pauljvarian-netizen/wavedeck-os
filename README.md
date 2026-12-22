@@ -13,15 +13,15 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 * **Open & Extensible by Design:** Every component talks over a documented, versioned WebSocket event bus (`docs/ARCHITECTURE.md`), making it easy to add new YAML rig profiles, DSP plugins, or external hardware bridges without touching core daemon code.
 * **Forward-Looking, Never Locked In:** Built to evolve toward native multi-mode digital operation, multi-rig switching, and remote shack access—100% open source under the MIT License.
 
-## Key Features (v0.7.0-beta)
-* **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) for external loggers and modems.
+## Key Features (v0.7.1-beta)
+* **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) with live UI toggle for external apps (Nexus, OpenHamClock, QLog, WSJT-X).
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
 * **60 FPS Panadapter & Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio sub-waterfall with click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
 * **Built-In Hardware Safety & Watchdogs:** Automatic PTT unkey failsafe on WebSocket disconnect, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
 * **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
-* **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*), toggleable panel drawers, and a blank starter faceplate (`ui/custom.html`) for custom station overlays.
+* **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, *Daylight Shack*, *Field Logbook*), toggleable panel drawers, and a blank starter faceplate (`ui/custom.html`) for custom station overlays.
 
-## Native Two-Way Digital & CW (v0.7.0-beta)
+## Native Two-Way Digital & CW (v0.7.1-beta)
 * **Full Two-Way FT8 Station:** 79-tone 8-GFSK TX (`ft8code`), UTC slot scheduler, dual-pane Band Activity + Replies console, 4-step Auto-Sequencer, and `Drive` ALC control.
 * **Native RX/TX Engines:** FT8, FT4, WSPR, 4ms Goertzel CW, Squaring-AFC BPSK31, and ATC RTTY.
 * **Direct QLog Integration:** Click any callsign to log ADIF 3.1.4 via UDP (`127.0.0.1:9876`).
@@ -73,9 +73,13 @@ Open **`http://127.0.0.1:8080`** in your browser.
 
 ### One-Click Desktop Launchers (`/launchers`)
 * **Linux:** Run `./launchers/install_linux_desktop.sh` once to create a **WaveDeck OS** shortcut on your Desktop and Application Menu (`launchers/stop_wavedeck.sh` cleanly stops background processes).
-* **Windows 10/11 *(Community-Tested)*:** Double-click `launchers\start_wavedeck_silent.vbs` to launch the daemon silently and open the cockpit in your default browser.
+* **Windows 10/11 *(Hardware-Verified)*:** Double-click `launchers\start_wavedeck_silent.vbs` to launch the daemon silently and open the cockpit in your default browser.
 
 ### Windows 10 / 11 Setup Guide
+
+![WaveDeck OS FT8 Cockpit on Windows 11](docs/images/win11-ft8-cockpit.png)
+
+*WaveDeck OS running natively on Windows 11 with Yaesu FTdx10 CAT, USB Audio CODEC, and live FT8 decoding.*
 
 1. **Install Prerequisites (`winget`):**
    Windows 11 does not ship with Python or Git pre-installed. Open **PowerShell** and run:
