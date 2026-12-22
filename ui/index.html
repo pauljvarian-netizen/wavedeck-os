@@ -1010,6 +1010,7 @@
               } else { nextMsg = `${caller} ${myCall} ${snrStr}`; }
               if (nextMsg) {
                 const drv = getTxDriveGain();
+                const txBox = document.getElementById("js8-tx-input"); if (txBox) txBox.value = "";
                 setTimeout(() => sendCmd({cmd:"PUBLISH", event:"modem.tx", data:{mode:"FT8", text:nextMsg, hz:txAudioHz, repeat:3, gain:drv}}), 40);
               }
             }

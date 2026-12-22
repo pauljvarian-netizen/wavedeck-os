@@ -163,6 +163,19 @@ async def run_plugin(ws_url):
                     mode = str(ed.get("mode", "OFF")).upper()
                     log.info(f"PSK31/RTTY mode -> {mode}")
         async def aud_loop():
+            if os.name == "nt":
+                import sounddevice as sd
+                sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core"))
+                from audio_engine import find_sd_device
+                dev_idx = find_sd_device("USB AUDIO  CODEC", is_input=True)
+                with sd.InputStream(device=dev_idx, samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=800) as st:
+                    while True:
+                        data, _ = await asyncio.to_thread(st.read, 800)
+                        if mode == "OFF": continue
+                        txt = psk.process(data[:, 0]) if mode == "PSK31" else rtty.process(data[:, 0])
+                        if txt:
+                            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": txt}}))
+                return
             proc = await asyncio.create_subprocess_exec(
                 "parec", "--format=s16le", f"--rate={SAMPLE_RATE}", "--channels=1", "--latency-msec=80",
                 stdout=asyncio.subprocess.PIPE, stderr=subprocess.DEVNULL)

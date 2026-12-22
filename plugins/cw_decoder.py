@@ -113,6 +113,19 @@ async def run_plugin(ws_url: str, default_hz: float) -> None:
                     decoder.target_hz = float(ev.get("data", {}).get("hz", decoder.target_hz))
                     log.info(f"Updated CW RX offset -> {decoder.target_hz:.0f} Hz")
         async def aud_loop():
+            if os.name == "nt":
+                import sounddevice as sd
+                sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core"))
+                from audio_engine import find_sd_device
+                dev_idx = find_sd_device("USB AUDIO  CODEC", is_input=True)
+                with sd.InputStream(device=dev_idx, samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=320) as st:
+                    while True:
+                        data, _ = await asyncio.to_thread(st.read, 320)
+                        if is_tx: continue
+                        text = decoder.process_block(data[:, 0])
+                        if text:
+                            await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": "CW", "text": text}}))
+                return
             proc = await asyncio.create_subprocess_exec(
                 "parec", "--format=s16le", f"--rate={SAMPLE_RATE}", "--channels=1", "--latency-msec=40",
                 stdout=asyncio.subprocess.PIPE, stderr=subprocess.DEVNULL)

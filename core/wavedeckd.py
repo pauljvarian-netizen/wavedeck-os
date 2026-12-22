@@ -117,11 +117,18 @@ class RigDriver:
         self.ser.reset_input_buffer()
         audio_hint = self.profile.get("audio", {}).get("device_match", "")
         if audio_hint:
-            try:
-                out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
-                self.state["usb_audio"] = "READY" if " ".join(audio_hint.lower().split()) in " ".join(out.lower().split()) else "MISSING"
-            except Exception:
-                self.state["usb_audio"] = "UNKNOWN"
+            if os.name == "nt":
+                try:
+                    from audio_engine import find_sd_device
+                    self.state["usb_audio"] = "READY" if find_sd_device(audio_hint, is_input=True) is not None else "MISSING"
+                except Exception:
+                    self.state["usb_audio"] = "UNKNOWN"
+            else:
+                try:
+                    out = subprocess.check_output(["arecord", "-l"], text=True, stderr=subprocess.DEVNULL)
+                    self.state["usb_audio"] = "READY" if " ".join(audio_hint.lower().split()) in " ".join(out.lower().split()) else "MISSING"
+                except Exception:
+                    self.state["usb_audio"] = "UNKNOWN"
         self.state["connected"] = True
         log.info(f"Connected to {self.state['model']} on {self.port_name} @ {baud} baud")
 
