@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+import os, sys
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 """WaveDeck OS — Wideband RF Skimmer & UDP Spectrum Feed Plugin
 Subscribes to the 2.00 MHz RF spectrum stream on ws://127.0.0.1:8765, detects active
 out-of-passband CW/digital/SSB signals across the entire panadapter span, publishes

@@ -21,3 +21,7 @@ Thumbs.db
 *.log
 rigs/sdr_band_memory.json
 config/station.json
+tmp_wsjt/
+decoded.txt
+jt9_wisdom.dat
+timer.out

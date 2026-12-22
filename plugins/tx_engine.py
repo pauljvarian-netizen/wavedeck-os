@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+import os, sys
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 """WaveDeck OS Plugin — Unified TX Engine (CAT CW Keyer, BPSK31, RTTY & JS8)"""
 import argparse, asyncio, json, logging, subprocess, sys, time
 from pathlib import Path

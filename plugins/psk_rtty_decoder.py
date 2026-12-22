@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+import os, sys
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 """WaveDeck OS Plugin — Timing-Locked BPSK31 & ATC RTTY Decoder"""
 import argparse, asyncio, json, logging, subprocess
 import numpy as np
