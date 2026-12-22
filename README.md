@@ -262,3 +262,9 @@ Because WaveDeck OS communicates over a lightweight WebSocket bus and renders in
    * Never expose an unauthenticated WaveDeck OS port (`8765`) directly to the public internet without a VPN or an HTTPS/WSS reverse proxy with authentication.
 
 📖 For step-by-step firewall rules, Tailscale VPN setup, and HTTPS voice notes, see **[docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md)**.
+
+### 🔌 DIY ESP32-S3 + ES8388 Accessory Interface Card
+Need a single-cable USB interface for legacy transceivers or isolated rig control? Build our open-source hardware adapter:
+* **Hardware BOM & Schematic Guide:** [`hardware/`](hardware/)
+* **Breadboard & Wiring Guide:** [`docs/`](docs/)
+* **ESP32-S3 PlatformIO Firmware:** [`firmware/`](firmware/)
