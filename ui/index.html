@@ -310,6 +310,7 @@
       <button onclick="sendUnifiedTx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send TX</button>
       <label title="Digital TX Audio Drive (adjust so FTdx10 ALC stays 0-2)" style="display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px;">Drive <input id="tx-drive" type="range" min="0" max="100" step="1" value="50" style="width:75px;" oninput="updateTxDriveUi(this.value)"><span id="tx-drv-lbl">50%</span></label>
       <label title="Auto-advance FT8 QSO (CQ -> Report -> RR73 -> QLog)" style="display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px;"><input id="ft8-autoseq" type="checkbox" checked> Auto-Seq</label>
+      <span id="qso-seq-badge" style="font-size:11px; padding:2px 7px; border-radius:4px; background:#0d1117; border:1px solid #30363d; color:#8b949e; font-family:ui-monospace, monospace;">QSO: IDLE</span>
       <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
     </div>
   </div>
@@ -551,6 +552,13 @@
       if (lbl) lbl.textContent = Math.round(v) + "%";
       localStorage.setItem("wavedeck_txdrive_log_v1", String(v));
     }
+    function setQsoSeqStatus(label, active = true) {
+      const el = document.getElementById("qso-seq-badge");
+      if (!el) return;
+      el.textContent = label;
+      el.style.color = active ? "#ffe600" : "#3fb950";
+      el.style.borderColor = active ? "#d29922" : "#2ea043";
+    }
     function sendUnifiedTx() {
       const inp = document.getElementById("js8-tx-input");
       let txt = (inp?.value || "").trim().toUpperCase();
@@ -568,6 +576,8 @@
         sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz, repeat: rep, gain: drv}});
       }, 60);
       if (inp) inp.value = "";
+      if (txt.startsWith("CQ ")) { setQsoSeqStatus("QSO: Calling CQ", true); }
+      else { const tgt = txt.split(/\s+/)[0]; if (tgt) setQsoSeqStatus(`QSO ${tgt} ? 1/4 Call`, true); }
     }
     function selectCallForLog(call, proto) {
       document.getElementById("qlog-call").value = call;
@@ -999,15 +1009,33 @@
             if (proto === "FT8" && document.getElementById("ft8-autoseq")?.checked) {
               const lastTok = toks[toks.length - 1] || "";
               let nextMsg = "";
-              if (lastTok === "RR73" || lastTok === "73") { sendQlogEntry(); }
-              else if (lastTok.startsWith("R-") || lastTok.startsWith("R+")) {
+              let seqStep = "";
+              if (lastTok === "RR73" || lastTok === "73") {
+                sendQlogEntry();
+                seqStep = `QSO ${caller} ? ? Logged (73)`;
+                setQsoSeqStatus(seqStep, false);
+              } else if (lastTok.startsWith("R-") || lastTok.startsWith("R+")) {
                 document.getElementById("qlog-rst-r").value = lastTok.slice(1);
                 nextMsg = `${caller} ${myCall} RR73`;
-                setTimeout(() => sendQlogEntry(), 14500);
+                seqStep = `QSO ${caller} ? 4/4 RR73 -> QLog`;
+                setQsoSeqStatus(seqStep, true);
+                setTimeout(() => { sendQlogEntry(); setQsoSeqStatus(`QSO ${caller} ? ? Logged`, false); }, 14500);
               } else if (/^[+-]\d+$/.test(lastTok)) {
                 document.getElementById("qlog-rst-r").value = lastTok;
                 nextMsg = `${caller} ${myCall} R${snrStr}`;
-              } else { nextMsg = `${caller} ${myCall} ${snrStr}`; }
+                seqStep = `QSO ${caller} ? 3/4 R${snrStr}`;
+                setQsoSeqStatus(seqStep, true);
+              } else {
+                nextMsg = `${caller} ${myCall} ${snrStr}`;
+                seqStep = `QSO ${caller} ? 2/4 ${snrStr}`;
+                setQsoSeqStatus(seqStep, true);
+              }
+              if (seqStep) {
+                const sl = document.createElement("span");
+                sl.style.color = "#58a6ff"; sl.style.fontSize = "11px"; sl.style.display = "block";
+                sl.textContent = `[SEQ] ${seqStep}`;
+                rbox.appendChild(sl); rbox.scrollTop = rbox.scrollHeight;
+              }
               if (nextMsg) {
                 const drv = getTxDriveGain();
                 const txBox = document.getElementById("js8-tx-input"); if (txBox) txBox.value = "";
