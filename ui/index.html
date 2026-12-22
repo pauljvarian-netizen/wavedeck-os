@@ -553,12 +553,21 @@
     }
     function sendUnifiedTx() {
       const inp = document.getElementById("js8-tx-input");
-      const txt = inp.value.trim();
+      let txt = (inp?.value || "").trim().toUpperCase();
+      if (!txt) {
+        const qcall = (document.getElementById("qlog-call")?.value || "").trim().toUpperCase();
+        const myCall = (document.getElementById("my-call")?.value || "AB2ED").trim().toUpperCase();
+        const myGrid4 = ((document.getElementById("my-grid")?.value || "EM64").trim().toUpperCase()).slice(0, 4);
+        if (qcall && qcall !== myCall) txt = `${qcall} ${myCall} ${myGrid4}`;
+      }
       if (!txt) return;
-      const rep = txt.toUpperCase().startsWith("CQ ") ? 5 : 1;
+      const rep = txt.startsWith("CQ ") ? 5 : 1;
       const drv = getTxDriveGain();
-      sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz, repeat: rep, gain: drv}});
-      inp.value = "";
+      sendCmd({cmd: "PUBLISH", event: "modem.tx_abort", data: {}});
+      setTimeout(() => {
+        sendCmd({cmd: "PUBLISH", event: "modem.tx", data: {mode: activeTxProtocol(), text: txt, hz: txAudioHz, repeat: rep, gain: drv}});
+      }, 60);
+      if (inp) inp.value = "";
     }
     function selectCallForLog(call, proto) {
       document.getElementById("qlog-call").value = call;
