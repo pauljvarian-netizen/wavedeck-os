@@ -1,6 +1,6 @@
 # WaveDeck OS
 
-[![WaveDeck OS CI](https://github.compauljvarian-netizen/wavedeck-os/actions/workflows/ci.yml/badge.svg)](https://github.compauljvarian-netizen/wavedeck-os/actions/workflows/ci.yml)
+[![WaveDeck OS CI](https://github.com/pauljvarian-netizen/wavedeck-os/actions/workflows/ci.yml/badge.svg)](https://github.com/pauljvarian-netizen/wavedeck-os/actions/workflows/ci.yml)
 **The open, cross-radio operating layer for modern spectrum listening and control.**
 
 WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired with a modern browser-based glass cockpit—built to unify transceivers, SDR panadapters, and digital signal tools without legacy middleware like Flrig or virtual audio cable spaghetti.
