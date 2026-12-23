@@ -76,6 +76,9 @@ commands:
 
   write:
     set_freq_vfo_a: "FE FE {civ} E0 05 {freq_bcd} FD"
+    set_rf_power: "FE FE {civ} E0 14 0A {watts_bcd} FD"
+    set_af_gain: "FE FE {civ} E0 14 01 {val_bcd} FD"
+    set_rf_gain: "FE FE {civ} E0 14 02 {val_bcd} FD"
     set_mode_main: "FE FE {civ} E0 06 {mode_code} FD"
     vfo_swap: "FE FE {civ} E0 07 B0 FD"
     vfo_a_to_b: "FE FE {civ} E0 07 A0 FD"

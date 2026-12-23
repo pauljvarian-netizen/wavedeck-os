@@ -153,6 +153,12 @@ class RigDriver:
         digits = "".join(reversed(pairs))
         return int(digits)
 
+    @staticmethod
+    def _val_to_civ_bcd(val: int) -> str:
+        clamped = max(0, min(255, int(val)))
+        s = f"{clamped:04d}"
+        return f"{s[0:2]} {s[2:4]}"
+
     def _transact(self, cmd: str) -> Optional[str]:
         if self.sim or not self.ser or not self.ser.is_open:
             return None
@@ -321,7 +327,14 @@ class RigDriver:
 
         tpl = self.write_cmds.get(action)
         if tpl and self.ser:
-            return self._write_raw(tpl.format(**kwargs))
+            fmt_kwargs = dict(kwargs)
+            if "val" in fmt_kwargs and "{val_bcd}" in tpl:
+                fmt_kwargs["val_bcd"] = self._val_to_civ_bcd(int(fmt_kwargs["val"]))
+            if "watts" in fmt_kwargs and "{watts_bcd}" in tpl:
+                max_w = max(1, int(self.capabilities.get("max_power_watts", 100)))
+                scaled = round(int(fmt_kwargs["watts"]) * 255 / max_w)
+                fmt_kwargs["watts_bcd"] = self._val_to_civ_bcd(scaled)
+            return self._write_raw(tpl.format(**fmt_kwargs))
         return False
 
     def set_ptt(self, active: bool) -> bool:
