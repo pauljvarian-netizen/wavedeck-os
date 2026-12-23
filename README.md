@@ -179,10 +179,10 @@ WaveDeck OS uses a **zero-Hamlib, declarative YAML rig profile engine**. Instead
 | :--- | :--- | :--- | :--- | :--- |
 | **Elecraft** | K3S | `rigs/elecraft_k3s.yaml` | `kenwood_ascii` | Supported |
 | **Elecraft** | K4 | `rigs/elecraft_k4.yaml` | `kenwood_ascii` | Supported |
-| **Yaesu** | FT-710 | `rigs/ft710.yaml` | `icom_civ` | Supported |
+| **Yaesu** | FT-710 | `rigs/ft710.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FT-891 | `rigs/ft891.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FT-991A | `rigs/ft991a.yaml` | `yaesu_ascii` | Supported |
-| **Yaesu** | FTdx10 | `rigs/ftdx10.yaml` | `icom_civ` | Verified Hardware |
+| **Yaesu** | FTdx10 | `rigs/ftdx10.yaml` | `yaesu_ascii` | Verified Hardware |
 | **Yaesu** | FTdx101D | `rigs/ftdx101d.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FTdx101MP | `rigs/ftdx101mp.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FTX-1 Field | `rigs/ftx1_field.yaml` | `yaesu_ascii` | Supported |
@@ -195,7 +195,7 @@ WaveDeck OS uses a **zero-Hamlib, declarative YAML rig profile engine**. Instead
 | **Icom** | IC-7610 | `rigs/ic7610.yaml` | `icom_civ` | Supported |
 | **Icom** | IC-9700 | `rigs/ic9700.yaml` | `icom_civ` | Supported |
 | **Kenwood** | TS-590SG | `rigs/ts590sg.yaml` | `kenwood_ascii` | Supported |
-| **Kenwood** | TS-890S | `rigs/ts890s.yaml` | `icom_civ` | Supported |
+| **Kenwood** | TS-890S | `rigs/ts890s.yaml` | `kenwood_ascii` | Supported |
 | **Xiegu** | X6100 | `rigs/xiegu_x6100.yaml` | `icom_civ` | Supported |
 | **Xiegu** | X6200 | `rigs/xiegu_x6200.yaml` | `icom_civ` | Supported |
 
