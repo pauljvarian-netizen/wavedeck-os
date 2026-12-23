@@ -38,11 +38,11 @@ WaveDeck OS keeps its core lightweight and self-contained by separating **embedd
   * **WSJT-X (`plugins/wsjtx_spots.py`):** Optional UDP spot bridge if you run external WSJT-X for FT8/FT4 transmitting.
 
 ## Supported Radio Profiles (`/rigs`)
-WaveDeck OS ships with **4 master wire-protocol bases** (`rigs/base/`) and **19 transceiver profiles** built directly from official manufacturer CAT reference manuals (`verified on hardware` marked where bench-tested):
+WaveDeck OS ships with **4 master wire-protocol bases** (`rigs/base/`) and **21 transceiver profiles** built directly from official manufacturer CAT reference manuals (`verified on hardware` marked where bench-tested):
 
 | Manufacturer | Supported Models | Protocol Base | Notes |
 | :--- | :--- | :--- | :--- |
-| **Yaesu** | **FTdx10** *(Hardware-Verified)*, **FT-710**, **FTdx101D**, **FTdx101MP** | `base/yaesu_ascii_9digit.yaml` | 9-digit ASCII CAT (`38400` baud, 200W & dual-RX on 101MP) |
+| **Yaesu** | **FTdx10** *(Hardware-Verified)*, **FT-710**, **FTdx101D**, **FTdx101MP**, **FTX-1 Field**, **FTX-1 Optima** | `base/yaesu_ascii_9digit.yaml` | 9-digit ASCII CAT (`38400` baud, HF–70cm dual-RX & 10W/100W on FTX-1) |
 | **Yaesu** | **FT-991A**, **FT-891** | `base/yaesu_ascii_8digit.yaml` | 8-digit ASCII CAT (`38400` baud, HF–70cm on FT-991A) |
 | **Icom** | **IC-7300** (`0x94`), **IC-705** (`0xA4`), **IC-7610** (`0x98`), **IC-9700** (`0xA2`), **IC-7100** (`0x88`), **IC-7000** (`0x70`) | `base/icom_civ_standard.yaml` | Native binary CI-V hex with automatic `{civ}` address expansion |
 | **Kenwood** | **TS-890S**, **TS-590SG** | `base/kenwood_ascii_11digit.yaml` | 11-digit ASCII CAT (`115200` baud) |
@@ -173,11 +173,13 @@ WaveDeck OS uses a **zero-Hamlib, declarative YAML rig profile engine**. Instead
 3. **Icom CI-V Binary (`icom_civ`)** — Framed binary protocol (`FE FE <to> <from> <cmd> ... FD`) supporting BCD frequency encoding, mode bytes, and configurable CI-V hex addresses.
 4. **Yaesu Legacy 5-Byte Binary (`yaesu_ft8x7`)** — Fixed 5-byte BCD/opcode packets used by classic FT-817/857/897 series transceivers.
 
-### Transceiver Compatibility Matrix (19 Radios)
+### Transceiver Compatibility Matrix (21 Radios)
 
 | Manufacturer | Model | Profile File | Protocol Base | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Yaesu** | FTdx10 | `rigs/ftdx10.yaml` | `yaesu_ascii` | Verified Hardware |
+| **Yaesu** | FTX-1 Field (10W) | `rigs/ftx1_field.yaml` | `yaesu_ascii` | Supported |
+| **Yaesu** | FTX-1 Optima (100W) | `rigs/ftx1_optima.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FT-710 | `rigs/ft710.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FT-991A | `rigs/ft991a.yaml` | `yaesu_ascii` | Supported |
 | **Yaesu** | FTdx101D / MP | `rigs/ftdx101.yaml` | `yaesu_ascii` | Supported |

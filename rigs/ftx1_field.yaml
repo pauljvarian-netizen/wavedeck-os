@@ -1,0 +1,41 @@
+extends: "base/yaesu_ascii_9digit.yaml"
+
+meta:
+  manufacturer: Yaesu
+  model: FTX-1 Field
+  id: yaesu-ftx1-field
+  category: transceiver
+  author: WaveDeck OS Core
+  tested_on_hardware: false
+
+transport:
+  stop_bits: 2
+
+capabilities:
+  freq_min_hz: 30000
+  freq_max_hz: 470000000
+  min_power_watts: 1
+  max_power_watts: 10
+  dual_vfo: true
+  dual_receiver: true
+  if_output: false
+
+audio:
+  device_match: "USB Audio CODEC"
+
+modes:
+  C4FM-DN: "H"
+  C4FM-VW: "I"
+
+commands:
+  read:
+    mode_main:
+      send: "MD0;"
+      match: "^MD0([1-9A-I]);$"
+    rf_power:
+      send: "PC1;"
+      match: "^PC1(\\d{3});$"
+
+  write:
+    set_rf_power: "PC1{watts:03d};"
+    vfo_swap: "AB;"
