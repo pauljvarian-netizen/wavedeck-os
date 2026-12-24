@@ -53,7 +53,10 @@
 
 ---
 
-## Recent Session Updates (Dec 21, 2026)
-* **Hardware Requirements & Remote Access Docs:** Added minimum/recommended host specs and LAN/Tailscale VPN setup instructions to `README.md` and `docs/REMOTE_SETUP.md`.
-* **TX Heartbeat & TOT Safety Watchdogs (`core/wavedeckd.py` & `ui/index.html`):** Added a `3.0s` `PING` heartbeat watchdog (`heartbeat: true` on `PTT`) and `180s` global TOT ceiling with `rig.watchdog` safety alerts.
-* **Optional On-Demand Remote Voice (`core/audio_engine.py`, `core/wavedeckd.py`, `ui/index.html`):** Added zero-dependency `16 kHz` WebAudio RX/TX streaming (`PCM0` / `TXA0` binary frames via `AUDIO_STREAM` opt-in) and fixed `scripts/start.sh --sim` argument handling.
+Recent Session Updates (Dec 22–24, 2026)
+
+• Native Two-Way FT8 Station (v0.7.1-beta): Added 79-tone 8-GFSK TX (ft8code), UTC slot scheduler, dual-pane Band Activity + Replies console, 4-step Auto-Sequencer, and Drive ALC control.
+• rigctld TCP Bridge & New Themes (v0.7.1-beta): Added built-in rigctld-compatible TCP bridge (127.0.0.1:4532) with live UI toggle for external loggers (Nexus, OpenHamClock, QLog, WSJT-X), expanded to 21 transceiver YAML profiles across 4 master protocol bases, and added Daylight Shack and Field Logbook themes.
+• ESP32-S3 + ES8388 Hardware Bridge: Added DIY single-cable USB accessory interface card schematics/BOM (hardware/), wiring docs (docs/), and PlatformIO firmware (firmware/wavedeck_acc_bridge).
+• Multi-Machine / Dual-Boot Workflow: Standardized cross-OS Git workflow (separate per-OS .venv environments) for developing and testing seamlessly across Linux and Windows 11.
+• Modular "Build-Your-Own-Radio" Faceplate Builder (In Progress): Designing an HTML/JS slot-based custom faceplate system on top of wavedeckd.py supporting swappable VFO displays (Nixie, analog-scale, digital), meters (SWR, PO, S-Meter, ALC, Comp), rotary knobs, RF/audio screens, and custom CAT/app buttons—starting with an "Ol' Geezer's Radio" vintage prototype.
