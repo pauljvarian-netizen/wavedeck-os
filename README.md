@@ -34,7 +34,7 @@ WaveDeck OS keeps its core lightweight and self-contained by separating **embedd
 * **Built-In / Headless Decoders (No External GUI Required):**
   * **CW (Morse):** Native Python audio DSP decoder (`plugins/cw_decoder.py`) aligned to your RX audio cursor.
   * **FT8:** Standalone headless decoder (`plugins/ft8_decoder.py`) driven by `/usr/bin/jt9` on 15-second UTC boundaries, plotting staggered callsign tags across both waterfalls.
-  * **PSK31 / RTTY:** Native embedded DSP decoders in `/plugins`.
+  * **PSK31 / RTTY:** Native two-way RX/TX DSP engines in `/plugins` with automatic USB Audio CODEC routing and shared `Drive` ALC control.
 * **Optional Companion Bridges (`/plugins`):**
   * **JS8Call (`plugins/js8_spots.py`):** JS8Call is not embedded in WaveDeck OS because it does not ship a standalone CLI modem binary. Instead, when JS8Call is running alongside WaveDeck OS (`127.0.0.1:4532` CAT + TCP `2442` API), WaveDeck automatically mirrors JS8 spots onto your waterfalls, displays incoming messages, and provides an in-cockpit JS8 launch & TX message bar.
   * **WSJT-X (`plugins/wsjtx_spots.py`):** Optional UDP spot bridge if you run external WSJT-X for FT8/FT4 transmitting.
@@ -159,7 +159,7 @@ MIT License — Free to use, modify, and extend.
 | :--- | :--- | :--- | :--- |
 | **CW Decoder** | `CW-U` / `CW-L` | `600–750 Hz` (match rig pitch) | Narrow CW roofing filter prevents wide passband noise from swamping Morse dits/dahs |
 | **Native FT8 / JS8Call** | `DATA-U` | `500–3000 Hz` | Uses flat 3 kHz digital passband with speech processor/DNR off |
-| **Native PSK31 / RTTY** | `DATA-U` | `1000–2500 Hz` (right-click trace) | Squaring AFC tracks ±30 Hz around green RX cursor |
+| **Native PSK31 / RTTY** | `DATA-U` | `1000–2500 Hz` (right-click trace) | Squaring AFC tracks ±30 Hz; adjust `Drive` slider for 0–2 ALC |
 
 ### Synthetic Decoder Verification (`scripts/test_decoders.py`)
 Run `python3 scripts/test_decoders.py` anytime (no radio required) to verify CW, BPSK31, and RTTY DSP decoding against synthetic noisy/offset test signals.
