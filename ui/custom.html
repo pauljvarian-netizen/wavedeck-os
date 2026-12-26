@@ -2,228 +2,1788 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>WaveDeck OS — Modular Custom Faceplate</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WaveDeck OS — Custom Faceplate Builder</title>
   <style>
-    :root { --bg: #0d1117; --card: #161b22; --sub: #0d1117; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --btn: #21262d; --btn-active: #1f6feb; }
-    body.theme-amber { --bg: #120d06; --card: #1d150a; --sub: #120d06; --border: #4a3519; --text: #ffcf70; --muted: #b88b4a; --accent: #ffb020; --btn: #281d0e; --btn-active: #9e6508; }
-    body.theme-nixie { --bg: #0e0906; --card: #19100b; --sub: #120b07; --border: #59361e; --text: #ffd7b3; --muted: #b5845d; --accent: #ff771c; --btn: #261810; --btn-active: #b34200; }
-    body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 0; padding: 12px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
-    .deck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-    .deck-grid.cols-1 { grid-template-columns: 1fr; max-width: 960px; margin: 0 auto; }
-    .deck-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @media (max-width: 900px) { .deck-grid, .deck-grid.cols-3 { grid-template-columns: 1fr; } }
-    .mod-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; resize: vertical; overflow: auto; min-height: 110px; transition: border-color 0.15s, box-shadow 0.15s; }
-    .mod-card.drag-over { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); }
-    .mod-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 8px; cursor: grab; user-select: none; }
-    .mod-hdr:active { cursor: grabbing; }
-    .vfo { font-family: ui-monospace, monospace; font-size: 42px; font-weight: 700; color: var(--accent); letter-spacing: 2px; cursor: ns-resize; }
-    body.theme-nixie .vfo { text-shadow: 0 0 4px #ffd8a8, 0 0 12px #ff6a00; }
-    .analog-meter-box { background: linear-gradient(180deg, #161b22 0%, #0d1117 100%); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 4px; }
-    .analog-meter-toolbar { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
-    .analog-pill, button, select { background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
-    button:hover, select:hover, .analog-pill:hover { border-color: var(--accent); }
-    button.active { background: var(--btn-active); border-color: var(--accent); color: #fff; }
-    #analog-meter-canvas { width: 100%; height: 125px; display: block; border-radius: 6px; }
-    canvas.wf { width: 100%; display: block; background: #05080c; border-radius: 6px; }
+    :root {
+      --chassis-top-a: #8e96a0;
+      --chassis-top-b: #747c86;
+      --chassis-bot-a: #474e57;
+      --chassis-bot-b: #353b42;
+      --bevel-light: #e2e8f0;
+      --bevel-dark: #1e293b;
+      --amber: #fbbf24;
+      --amber-dark: #b45309;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #1b2029 0%, #090b0f 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .rack-chassis {
+      position: relative;
+      width: 100%;
+      max-width: 1320px;
+      border: 2px solid #cbd5e1;
+      border-radius: 7px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    .rack-screw {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      border: 1px solid #1e293b;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .rack-screw::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 1px;
+      width: 6px;
+      height: 1.5px;
+      background: #1e293b;
+      transform: rotate(32deg);
+    }
+    .screw-tl { top: 7px; left: 7px; }
+    .screw-tr { top: 7px; right: 7px; }
+    .screw-bl { bottom: 7px; left: 7px; }
+    .screw-br { bottom: 7px; right: 7px; }
+
+    .upper-deck {
+      background: linear-gradient(
+        180deg,
+        var(--chassis-top-a) 0%,
+        var(--chassis-top-b) 100%
+      );
+      padding: 10px 18px 14px 18px;
+      border-bottom: 2px solid var(--bevel-light);
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .btn-bar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cockpit-btn {
+      background: #2b3038;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 5px 11px;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .cockpit-btn:hover { border-color: var(--amber); }
+    .cockpit-btn.active {
+      background: var(--amber-dark);
+      border-color: var(--amber);
+      color: #fff;
+    }
+    .radio-badge {
+      background: #1e2229;
+      color: var(--amber);
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 4px 18px;
+      font-family: "Georgia", serif;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+
+    .ws-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 4px;
+      background: #1e2229;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+    .ws-pill.connected { border-color: #22c55e; color: #4ade80; }
+    .ws-pill.sim { border-color: #f59e0b; color: #fbbf24; }
+
+    .upper-slots {
+      display: grid;
+      grid-template-columns: 7fr 3fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .upper-slots > div { min-width: 0; }
+
+    .right-inst-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lower-apron {
+      background: linear-gradient(
+        180deg,
+        var(--chassis-bot-a) 0%,
+        var(--chassis-bot-b) 100%
+      );
+      border-top: 1px solid var(--bevel-dark);
+      padding: 12px 18px 14px 18px;
+    }
+
+    .apron-slots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .module-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+    }
+    .module-slot.full-width { width: 100%; }
+
+    body.edit-mode .module-slot {
+      outline: 2px dashed rgba(251, 191, 36, 0.75);
+      outline-offset: 2px;
+      cursor: pointer;
+    }
+    body.edit-mode .module-slot:hover {
+      outline: 2px solid #fbbf24;
+      background: rgba(251, 191, 36, 0.08);
+    }
+
+    .slot-edit-tag {
+      display: none;
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fbbf24;
+      border: 1px solid #fbbf24;
+      border-radius: 3px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 5px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    body.edit-mode .slot-edit-tag { display: block; }
+
+    canvas { display: block; cursor: pointer; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: #1e2229;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      width: 92%;
+      max-width: 520px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+    .module-choice {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      padding: 8px 10px;
+      text-align: left;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .module-choice:hover {
+      border-color: #fbbf24;
+      background: #1e293b;
+    }
+    .module-choice strong {
+      display: block;
+      font-size: 12px;
+      color: #fbbf24;
+    }
+    .module-choice span {
+      display: block;
+      font-size: 10px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid #334155;
+    }
+
+    @media (max-width: 980px) {
+      .upper-slots { grid-template-columns: 1fr; }
+      .apron-slots { justify-content: center; }
+    }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-      <strong id="rig-title" style="color:var(--accent);">WaveDeck OS — Modular Deck</strong>
-      <select id="preset-sel" onchange="applyPreset(this.value)">
-        <option value="custom">Layout: Custom Saved</option>
-        <option value="contest">Preset: Contest / SSB</option>
-        <option value="digital">Preset: Digital / FT8</option>
-        <option value="tablet">Preset: 1-Col Tablet VFO</option>
-      </select>
-      <select id="cols-sel" onchange="setCols(this.value)">
-        <option value="2">2 Columns</option>
-        <option value="3">3 Columns</option>
-        <option value="1">1 Column</option>
-      </select>
-      <select id="theme-sel" onchange="setDeckTheme(this.value)">
-        <option value="default">Theme: Slate</option>
-        <option value="nixie">Theme: Nixie</option>
-        <option value="amber">Theme: Amber</option>
-      </select>
-    </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-      <button class="active" data-tog="mod-vfo" onclick="toggleMod('mod-vfo', this)">VFO</button>
-      <button class="active" data-tog="mod-meter" onclick="toggleMod('mod-meter', this)">Meter</button>
-      <button class="active" data-tog="mod-pan" onclick="toggleMod('mod-pan', this)">Panadapter</button>
-      <button class="active" data-tog="mod-ctrl" onclick="toggleMod('mod-ctrl', this)">Controls</button>
-      <button class="active" data-tog="mod-dec" onclick="toggleMod('mod-dec', this)">Decodes</button>
-      <a href="/" style="color:var(--accent); text-decoration:none; font-size:12px; font-weight:600; margin-left:6px;">← Standard Cockpit</a>
-    </div>
-  </div>
-  <div id="deck-grid" class="deck-grid">
-    <div id="mod-vfo" class="mod-card" draggable="true">
-      <div class="mod-hdr"><span>⋮⋮ VFO &amp; FREQUENCY (Scroll to step • Click to enter)</span><span id="tx-pill">RX</span></div>
-      <div id="vfo-val" class="vfo" onclick="promptVfo()" onwheel="wheelVfo(event)">14.074.000</div>
-      <div style="display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:4px;">
-        <span id="mode-lbl">Mode: DATA-U</span><span id="pwr-lbl">RF Power: 35 W</span>
+
+<div class="rack-chassis">
+  <div class="rack-screw screw-tl"></div>
+  <div class="rack-screw screw-tr"></div>
+  <div class="rack-screw screw-bl"></div>
+  <div class="rack-screw screw-br"></div>
+
+  <div class="upper-deck">
+    <div class="top-bar">
+      <div class="btn-bar-group">
+        <a href="index.html" class="cockpit-btn">◀ Default Cockpit</a>
+        <button id="btnCustomize" class="cockpit-btn">
+          ⚙ Customize Faceplate
+        </button>
+        <button id="btnResetLayout" class="cockpit-btn" style="display:none;">
+          ↺ Reset Preset
+        </button>
+      </div>
+
+      <div class="radio-badge">★ &nbsp;OL' GEEZER'S RADIO&nbsp; ★</div>
+
+      <div class="btn-bar-group">
+        <button id="btnRigctld" class="cockpit-btn" title="Configure External App TCP Bridge (WSJT-X, FLDigi, Loggers on 127.0.0.1:4532)">
+          🔌 RIGCTLD :4532
+        </button>
+        <button id="btnToggleTrace" class="cockpit-btn" title="Show/Hide Live CAT & Input Trace">
+          Trace
+        </button>
+        <span id="wsStatus" class="ws-pill sim">SIM / STANDALONE</span>
       </div>
     </div>
 
-    <div id="mod-meter" class="mod-card" draggable="true">
-      <div class="mod-hdr"><span>⋮⋮ ANALOG TELEMETRY METER</span><span>S / PWR / SWR</span></div>
-      <div class="analog-meter-box">
-        <div class="analog-meter-toolbar">
-          <span>DAMPED BALLISTIC NEEDLE</span>
-          <div style="display:flex; gap:4px;">
-            <button type="button" class="analog-pill" id="analog-scale-btn" onclick="cycleAnalogScale()">Scale: AUTO</button>
-            <button type="button" class="analog-pill" id="analog-peak-btn" onclick="toggleAnalogPeak()">Peak: ON</button>
-          </div>
+    <div class="upper-slots">
+      <div class="module-slot full-width" data-zone="upperMain" data-index="0">
+      </div>
+      <div class="right-inst-stack">
+        <div class="module-slot full-width" data-zone="upperStack" data-index="0">
         </div>
-        <canvas id="analog-meter-canvas" width="420" height="145"></canvas>
+        <div class="module-slot full-width" data-zone="upperStack" data-index="1">
+        </div>
       </div>
-    </div>
-
-    <div id="mod-pan" class="mod-card" draggable="true">
-      <div class="mod-hdr"><span>⋮⋮ LIVE RF SPECTRUM &amp; WATERFALL (Click to tune)</span><span id="span-lbl">2.00 MHz</span></div>
-      <canvas id="c-spec" class="wf" width="1024" height="120" onclick="clickTune(event)"></canvas>
-      <canvas id="c-wf" class="wf" width="1024" height="140" style="margin-top:4px;" onclick="clickTune(event)"></canvas>
-    </div>
-
-    <div id="mod-ctrl" class="mod-card" draggable="true">
-      <div class="mod-hdr"><span>⋮⋮ BAND &amp; MODE DECK</span><span>QUICK QSY</span></div>
-      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
-        <button onclick="qsy(3573000)">80m</button><button onclick="qsy(7074000)">40m</button>
-        <button onclick="qsy(10136000)">30m</button><button onclick="qsy(14074000)">20m</button>
-        <button onclick="qsy(18100000)">17m</button><button onclick="qsy(21074000)">15m</button>
-        <button onclick="qsy(28074000)">10m</button><button onclick="qsy(50313000)">6m</button>
-      </div>
-      <div style="display:flex; gap:5px; flex-wrap:wrap;">
-        <button onclick="setM('LSB')">LSB</button><button onclick="setM('USB')">USB</button>
-        <button onclick="setM('DATA-U')">DATA-U</button><button onclick="setM('CW-U')">CW-U</button>
-        <button onclick="send({cmd:'RIG_ACTION', action:'vfo_swap'})">A↔B</button>
-        <button onclick="send({cmd:'RIG_ACTION', action:'atu_tune'})">ATU Tune</button>
-      </div>
-    </div>
-
-    <div id="mod-dec" class="mod-card" draggable="true">
-      <div class="mod-hdr"><span>⋮⋮ LIVE DECODER &amp; SPOT STREAM</span><button onclick="document.getElementById('dec-log').textContent=''">Clear</button></div>
-      <pre id="dec-log" style="margin:0; height:145px; overflow-y:auto; font-size:11px; color:#7ee787; background:var(--sub); padding:6px; border-radius:6px;"></pre>
     </div>
   </div>
-  <script src="analog_meter.js"></script>
-  <script>
-    const grid = document.getElementById("deck-grid");
-    let curHz = 14074000, sdrCenter = 14074000, sdrRate = 2000000, dragEl = null;
-    const sCtx = document.getElementById("c-spec").getContext("2d");
-    const wCtx = document.getElementById("c-wf").getContext("2d");
-    wCtx.fillStyle = "#05080c"; wCtx.fillRect(0, 0, 1024, 140);
 
-    function saveDeckState() {
-      const order = Array.from(grid.children).map(c => c.id);
-      const hidden = Array.from(grid.children).filter(c => c.style.display === "none").map(c => c.id);
-      localStorage.setItem("wavedeck_custom_deck", JSON.stringify({ order, hidden, cols: document.getElementById("cols-sel").value, theme: document.getElementById("theme-sel").value }));
-    }
-    function setCols(c) { grid.className = "deck-grid cols-" + c; document.getElementById("cols-sel").value = c; saveDeckState(); }
-    function setDeckTheme(t) { document.body.className = t === "default" ? "" : "theme-" + t; document.getElementById("theme-sel").value = t; saveDeckState(); }
-    function toggleMod(id, btn) {
-      const el = document.getElementById(id);
-      const show = el.style.display === "none";
-      el.style.display = show ? "block" : "none";
-      if (btn) btn.classList.toggle("active", show);
-      saveDeckState();
-    }
-    function applyPreset(name) {
-      if (name === "custom") return;
-      const presets = {
-        contest: { cols: "2", order: ["mod-vfo", "mod-meter", "mod-pan", "mod-ctrl", "mod-dec"], hidden: ["mod-dec"] },
-        digital: { cols: "2", order: ["mod-vfo", "mod-dec", "mod-pan", "mod-ctrl", "mod-meter"], hidden: ["mod-meter"] },
-        tablet:  { cols: "1", order: ["mod-vfo", "mod-meter", "mod-ctrl", "mod-pan", "mod-dec"], hidden: ["mod-pan", "mod-dec"] }
+  <div class="lower-apron">
+    <div id="apronSlots" class="apron-slots"></div>
+  </div>
+</div>
+
+<div id="swapModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-title" id="swapModalTitle">SWAP MODULE</span>
+      <button id="btnCloseModal" class="cockpit-btn">✕</button>
+    </div>
+    <div id="moduleChoices" class="module-grid"></div>
+    <div class="modal-footer">
+      <div>
+        <button id="btnMoveLeft" class="cockpit-btn">◀ Move Left</button>
+        <button id="btnMoveRight" class="cockpit-btn">Move Right ▶</button>
+      </div>
+      <button
+        id="btnRemoveSlot"
+        class="cockpit-btn"
+        style="border-color:#ef4444;color:#fca5a5;"
+      >
+        Remove Control
+      </button>
+    </div>
+  </div>
+</div>
+<div id="rigctlModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-title">EXTERNAL APP TCP BRIDGE (HAMLIB RIGCTLD)</span>
+      <button id="btnCloseRigctl" class="cockpit-btn">✕</button>
+    </div>
+    <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px 0;line-height:1.45;">
+      Connect <strong>WSJT-X, JS8Call, FLDigi, GridTracker, or Loggers</strong> simultaneously without serial port conflicts:
+    </p>
+    <div style="background:#0f172a;border:1px solid #334155;border-radius:5px;padding:10px;font-family:monospace;font-size:12px;color:#fbbf24;margin-bottom:12px;">
+      Rig / Driver: Hamlib NET rigctl<br/>
+      Network Host: 127.0.0.1<br/>
+      TCP Port: &nbsp;&nbsp;&nbsp;&nbsp;4532
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <button id="btnToggleRigctlEnable" class="cockpit-btn">Enable Bridge</button>
+      <button id="btnCopyRigctlAddr" class="cockpit-btn">Copy 127.0.0.1:4532</button>
+    </div>
+  </div>
+</div>
+
+<div id="diagPanel" style="display:none;width:100%;max-width:1320px;margin-top:10px;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:8px 12px;font-family:monospace;font-size:11px;color:#cbd5e1;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <strong style="color:#fbbf24;">LIVE CAT & INPUT TRACE</strong>
+    <div style="display:flex;gap:6px;">
+      <button id="btnCopyTrace" class="cockpit-btn" style="padding:2px 8px;font-size:10px;">Copy Trace</button>
+      <button id="btnClearTrace" class="cockpit-btn" style="padding:2px 8px;font-size:10px;">Clear</button>
+    </div>
+  </div>
+  <pre id="diagLog" style="margin:0;max-height:140px;overflow-y:auto;white-space:pre-wrap;color:#94a3b8;"></pre>
+</div>
+<script>
+(() => {
+  "use strict";
+
+  const BAND_SPECS = [
+    ["160M", 1800000,  2000000,  1900000, [1.8, 1.85, 1.9, 1.95, 2.0]],
+    ["80M",  3500000,  4000000,  3800000, [3.5, 3.6, 3.7, 3.8, 3.9, 4.0]],
+    ["60M",  5330000,  5405000,  5357000, [5.33, 5.36, 5.40]],
+    ["40M",  7000000,  7300000,  7185000, [7.0, 7.1, 7.2, 7.3]],
+    ["30M", 10100000, 10150000, 10136000, [10.1, 10.125, 10.15]],
+    ["20M", 14000000, 14350000, 14225000, [14.0, 14.1, 14.2, 14.3]],
+    ["17M", 18068000, 18168000, 18130000, [18.07, 18.11, 18.16]],
+    ["15M", 21000000, 21450000, 21300000, [21.0, 21.15, 21.3, 21.45]],
+    ["12M", 24890000, 24990000, 24940000, [24.89, 24.94, 24.99]],
+    ["10M", 28000000, 29700000, 28400000, [28.0, 28.5, 29.0, 29.5]],
+    ["6M",  50000000, 54000000, 50125000, [50.0, 51.0, 52.0, 53.0, 54.0]],
+  ];
+
+  const state = {
+    freqHz: 14074000,
+    mode: "USB",
+    stepHz: 100,
+    backlight: 0.85,
+    manualMeterMode: "S-METER",
+    meters: { s_meter: 96, power: 0, swr: 22, alc: 45 },
+    nb: false,
+    nr: false,
+    atuActive: false,
+    ifShiftHz: 0,
+    notchHz: 0,
+    editMode: false,
+  };
+
+  let ws = null;
+  const wsStatusEl = document.getElementById("wsStatus");
+
+  function connectBus() {
+    try {
+      ws = new WebSocket("ws://127.0.0.1:8765");
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => {
+        wsStatusEl.textContent = "BUS CONNECTED";
+        wsStatusEl.className = "ws-pill connected";
+        ws.send(JSON.stringify({ cmd: "UI_HELLO" }));
+        ws.send(JSON.stringify({ cmd: "GET_SETUP" }));
       };
-      const p = presets[name]; if (!p) return;
-      p.order.forEach(id => grid.appendChild(document.getElementById(id)));
-      Array.from(grid.children).forEach(el => {
-        const vis = !p.hidden.includes(el.id);
-        el.style.display = vis ? "block" : "none";
-        const b = document.querySelector(`[data-tog="${el.id}"]`);
-        if (b) b.classList.toggle("active", vis);
-      });
-      setCols(p.cols);
+      ws.onmessage = (evt) => {
+        if (evt.data instanceof ArrayBuffer) return;
+        try {
+          const msg = JSON.parse(evt.data);
+          if ((msg.event === "setup.info" || msg.event === "setup.saved") && msg.data) {
+            const cfg = msg.data.config || msg.data;
+            state.stationCfg = cfg;
+            state.rigctldEnabled = cfg.rigctld_enabled !== false;
+            updateRigctlUi();
+            return;
+          }
+          if (msg.event !== "rig.state" || !msg.data) return;
+          const d = msg.data;
+          const sig = `${d.freq_hz}|${d.mode}|nb=${d.nb}|nr=${d.nr}`;
+          if (sig !== state._lastSig) {
+            state._lastSig = sig;
+            trace("WS_RX <-", `freq=${d.freq_hz} mode=${d.mode} nb=${d.nb} nr=${d.nr}`);
+          }
+          const nowMs = performance.now();
+          if (d.freq_hz !== undefined && !Number.isNaN(Number(d.freq_hz))) {
+            const rigHz = Number(d.freq_hz);
+            if (nowMs - (state._lastLocalFreqAt || 0) > 1100) {
+              state.freqHz = rigHz;
+            }
+            wsStatusEl.textContent = "LIVE • " + (state.freqHz / 1e6).toFixed(6) + " MHz";
+          }
+          if (typeof d.mode === "string" && nowMs - (state._lastLocalModeAt || 0) > 1100) {
+            state.mode = d.mode;
+          }
+          if (typeof d.s_meter_dbm === "number") {
+            const sNorm = Math.max(0, Math.min(1, (Number(d.s_meter_dbm) + 127) / 94));
+            state.meters.s_meter = d.tx ? 0 : Math.round(sNorm * 255);
+          }
+          state.meters.power = (d.tx && typeof d.po_raw === "number") ? d.po_raw : 0;
+          state.meters.swr = (d.tx && typeof d.swr_raw === "number") ? d.swr_raw : 0;
+          state.meters.alc = (d.tx && typeof d.alc_raw === "number") ? d.alc_raw : 0;
+          if (typeof d.nb === "boolean" && nowMs - (state._lastLocalNbAt || 0) > 1100) {
+            state.nb = d.nb;
+          }
+          if (typeof d.nr === "boolean" && nowMs - (state._lastLocalNrAt || 0) > 1100) {
+            state.nr = d.nr;
+          }
+          if (typeof d.if_shift === "number") state.ifShiftHz = d.if_shift;
+          if (typeof d.notch === "number") state.notchHz = d.notch;
+          renderAll();
+        } catch (_) {}
+      };
+      ws.onclose = () => {
+        wsStatusEl.textContent = "SIM / STANDALONE";
+        wsStatusEl.className = "ws-pill sim";
+        setTimeout(connectBus, 3000);
+      };
+      ws.onerror = () => { ws.close(); };
+    } catch (_) {}
+  }
+
+  const diagLogEl = document.getElementById("diagLog");
+  const traceLines = new Array();
+  function trace(tag, msg) {
+    const t = (performance.now() / 1000).toFixed(3) + "s";
+    const line = `[${t}] ${tag}: ${msg}`;
+    traceLines.push(line);
+    if (traceLines.length > 80) traceLines.shift();
+    if (diagLogEl) {
+      diagLogEl.textContent = traceLines.join("\n");
+      diagLogEl.scrollTop = diagLogEl.scrollHeight;
+    }
+  }
+  window.addEventListener("error", (e) => trace("JS_ERR", `${e.message} (line ${e.lineno})`));
+  document.getElementById("btnClearTrace").onclick = () => { traceLines.length = 0; diagLogEl.textContent = ""; };
+  document.getElementById("btnCopyTrace").onclick = () => {
+    navigator.clipboard.writeText(traceLines.join("\n"));
+    trace("INFO", "Trace copied to clipboard");
+  };
+
+  function sendBus(cmd, payload) {
+    const pkt = JSON.stringify({ cmd, ...payload });
+    trace("WS_TX ->", pkt);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(pkt);
+    } else {
+      trace("WARN", "WebSocket not OPEN");
+    }
+  }
+
+  function rigAction(action, params = {}) {
+    sendBus("RIG_ACTION", { action, ...params });
+  }
+
+  let _freqTxTimer = null;
+  function setFrequency(hz, emit = true, debounceMs = 45) {
+    state.freqHz = Math.max(100000, Math.min(60000000, Math.round(hz)));
+    if (emit) {
+      state._lastLocalFreqAt = performance.now();
+      wsStatusEl.textContent = "LIVE • " + (state.freqHz / 1e6).toFixed(6) + " MHz";
+      clearTimeout(_freqTxTimer);
+      _freqTxTimer = setTimeout(() => {
+        _freqTxTimer = null;
+        sendBus("SET_FREQ", { freq_hz: state.freqHz });
+      }, debounceMs);
+    }
+    renderAll();
+  }
+
+  let _modeTxTimer = null;
+  function setMode(mode, emit = true) {
+    state.mode = mode;
+    if (emit) {
+      state._lastLocalModeAt = performance.now();
+      clearTimeout(_modeTxTimer);
+      _modeTxTimer = setTimeout(() => {
+        _modeTxTimer = null;
+        sendBus("SET_MODE", { mode: state.mode });
+      }, 180);
+    }
+    renderAll();
+  }
+
+  function setNb(on, emit = true) {
+    state.nb = !!on;
+    if (emit) {
+      state._lastLocalNbAt = performance.now();
+      rigAction("set_nb", { val: state.nb ? 1 : 0 });
+    }
+    renderAll();
+  }
+
+  function setNr(on, emit = true) {
+    state.nr = !!on;
+    if (emit) {
+      state._lastLocalNrAt = performance.now();
+      rigAction("set_nr", { val: state.nr ? 1 : 0 });
+    }
+    renderAll();
+  }
+
+  function triggerAtu() {
+    state.atuActive = true;
+    rigAction("atu_tune");
+    renderAll();
+    setTimeout(() => {
+      state.atuActive = false;
+      renderAll();
+    }, 350);
+  }
+
+  let _shiftTxTimer = null;
+  function setIfShift(hz, emit = true) {
+    const snapped = Math.round(hz / 20) * 20;
+    state.ifShiftHz = Math.max(-1200, Math.min(1200, snapped));
+    if (emit && !_shiftTxTimer) {
+      _shiftTxTimer = setTimeout(() => {
+        _shiftTxTimer = null;
+        const sign = state.ifShiftHz >= 0 ? "+" : "-";
+        const mag = String(Math.abs(state.ifShiftHz)).padStart(4, "0");
+        rigAction("set_if_shift", { sign, mag, val: state.ifShiftHz });
+      }, 45);
+    }
+    renderAll();
+  }
+
+  let _notchTxTimer = null;
+  function setNotch(hz, emit = true) {
+    const snapped = Math.round(hz / 25) * 25;
+    state.notchHz = hz < 100 ? 0 : Math.max(100, Math.min(3000, snapped));
+    if (emit && !_notchTxTimer) {
+      _notchTxTimer = setTimeout(() => {
+        _notchTxTimer = null;
+        if (state.notchHz === 0) {
+          rigAction("set_notch_off");
+        } else {
+          const step = Math.max(1, Math.min(320, Math.round(state.notchHz / 10)));
+          rigAction("set_notch_on");
+          rigAction("set_notch_freq", { step, val: state.notchHz });
+        }
+      }, 45);
+    }
+    renderAll();
+  }
+
+  const deg2rad = (deg) => (deg * Math.PI) / 180.0;
+
+  function setupHiDpiCanvas(canvas, cssW, cssH) {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawVintageKnob(ctx, cx, cy, r, angleDeg, pointer = false) {
+    ctx.fillStyle = "#16191e";
+    ctx.strokeStyle = "#090b0e";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 24; i++) {
+      const a = deg2rad(angleDeg + i * 15.0);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (r * 0.76), cy + Math.sin(a) * (r * 0.76));
+      ctx.lineTo(cx + Math.cos(a) * (r * 0.97), cy + Math.sin(a) * (r * 0.97));
+      ctx.stroke();
     }
 
-    grid.querySelectorAll(".mod-card").forEach(card => {
-      card.addEventListener("dragstart", () => { dragEl = card; card.style.opacity = "0.5"; });
-      card.addEventListener("dragend", () => { card.style.opacity = "1"; grid.querySelectorAll(".mod-card").forEach(c => c.classList.remove("drag-over")); saveDeckState(); });
-      card.addEventListener("dragover", e => { e.preventDefault(); if (card !== dragEl) card.classList.add("drag-over"); });
-      card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
-      card.addEventListener("drop", e => {
-        e.preventDefault(); card.classList.remove("drag-over");
-        if (dragEl && dragEl !== card) {
-          const kids = Array.from(grid.children);
-          grid.insertBefore(dragEl, kids.indexOf(dragEl) < kids.indexOf(card) ? card.nextSibling : card);
-        }
-      });
+    const rc = r * 0.70;
+    const grad = ctx.createLinearGradient(cx - rc, cy - rc, cx + rc, cy + rc);
+    grad.addColorStop(0.0, "#f1f5f9");
+    grad.addColorStop(0.5, "#94a3b8");
+    grad.addColorStop(1.0, "#334155");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rc, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const rad = deg2rad(angleDeg);
+    if (pointer) {
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(
+        cx - Math.cos(rad) * (rc * 0.45),
+        cy - Math.sin(rad) * (rc * 0.45)
+      );
+      ctx.lineTo(
+        cx + Math.cos(rad) * (r * 0.95),
+        cy + Math.sin(rad) * (r * 0.95)
+      );
+      ctx.stroke();
+      ctx.lineCap = "butt";
+    } else {
+      const dx = cx + Math.cos(rad) * (rc * 0.56);
+      const dy = cy + Math.sin(rad) * (rc * 0.56);
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  function bindRotaryInteraction(canvas, { onStep, onDragDelta, onRightClick }) {
+    let lastY = null;
+    let wheelLock = 0;
+
+    canvas.addEventListener("wheel", (e) => {
+      if (state.editMode) return;
+      e.preventDefault();
+      const now = performance.now();
+      // Throttle stepped switches slightly so trackpad/mouse wheel doesnt skip 3 positions per notch
+      if (!onDragDelta && now - wheelLock < 65) return;
+      wheelLock = now;
+      const dir = onDragDelta ? (e.deltaY < 0 ? 1 : -1) : (e.deltaY > 0 ? 1 : -1);
+      if (onStep) onStep(dir);
+    }, { passive: false });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      if (state.editMode) return;
+      e.preventDefault();
+      if (onRightClick) onRightClick();
     });
 
-    const saved = JSON.parse(localStorage.getItem("wavedeck_custom_deck") || "null");
-    if (saved) {
-      (saved.order || []).forEach(id => { const el = document.getElementById(id); if (el) grid.appendChild(el); });
-      Array.from(grid.children).forEach(el => {
-        const vis = !(saved.hidden || []).includes(el.id);
-        el.style.display = vis ? "block" : "none";
-        const b = document.querySelector(`[data-tog="${el.id}"]`);
-        if (b) b.classList.toggle("active", vis);
-      });
-      if (saved.cols) setCols(saved.cols);
-      if (saved.theme) setDeckTheme(saved.theme);
+    canvas.addEventListener("mousedown", (e) => {
+      if (state.editMode || e.button !== 0) return;
+      e.preventDefault();
+      lastY = e.clientY;
+      let dragged = false;
+
+      const onMove = (me) => {
+        if (!onDragDelta) return;
+        const dy = lastY - me.clientY;
+        if (Math.abs(dy) >= 4) {
+          dragged = true;
+          lastY = me.clientY;
+          onDragDelta(dy);
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        if (!dragged && onStep) onStep(1);
+        lastY = null;
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  }
+  const WIDGET_CATALOG = {
+    slide_rule: {
+      title: "9-Band Slide-Rule Dial",
+      desc: "Incandescent 80M-6M illuminated scale with click-to-QSY cursor",
+      zone: "upperMain",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        canvas.addEventListener("mousedown", (e) => {
+          if (state.editMode || e.button !== 0) return;
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const w = rect.width;
+          const h = rect.height;
+          const x0 = 50.0, x1 = w - 16.0;
+          if (x >= x0 && x <= x1) {
+            const raw = ((y - 6) / Math.max(1, h - 12)) * BAND_SPECS.length;
+            const row = Math.max(
+              0,
+              Math.min(BAND_SPECS.length - 1, Math.floor(raw))
+            );
+            const [, fMin, fMax] = BAND_SPECS[row];
+            const ratio = (x - x0) / (x1 - x0);
+            setFrequency(
+              Math.round((fMin + ratio * (fMax - fMin)) / 100) * 100
+            );
+          }
+        });
+
+        canvas.addEventListener("wheel", (e) => {
+          if (state.editMode) return;
+          e.preventDefault();
+          const dir = e.deltaY < 0 ? 1 : -1;
+          setFrequency(state.freqHz + dir * state.stepHz);
+        }, { passive: false });
+
+        return () => {
+          const w = Math.max(360, container.clientWidth || 840);
+          const h = 196;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+
+          ctx.fillStyle = "#0b0d11";
+          ctx.fillRect(0, 0, w, h);
+
+          const b = state.backlight;
+          const lamp = ctx.createRadialGradient(
+            w * 0.5, h * 0.5, 10,
+            w * 0.5, h * 0.5, w * 0.6
+          );
+          lamp.addColorStop(0.0, `rgba(255, 195, 95, ${(48 * b) / 255})`);
+          lamp.addColorStop(1.0, "rgba(15, 18, 24, 0)");
+          ctx.fillStyle = lamp;
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          roundRectPath(ctx, 1, 1, w - 2, h - 2, 5);
+          ctx.stroke();
+
+          const rowH = (h - 12) / BAND_SPECS.length;
+          let cursorRatio = 0.5;
+          let activeRow = -1;
+          const x0 = 50.0, x1 = w - 16.0;
+
+          ctx.font = "bold 10px 'DejaVu Sans Mono', monospace";
+          BAND_SPECS.forEach(([label, fMin, fMax, , ticks], idx) => {
+            const y = 6 + idx * rowH;
+            const inBand = state.freqHz >= fMin && state.freqHz <= fMax;
+            if (inBand) {
+              activeRow = idx;
+              cursorRatio = (state.freqHz - fMin) / Math.max(1, fMax - fMin);
+              ctx.fillStyle = `rgba(245, 158, 11, ${(65 * b) / 255})`;
+              ctx.fillRect(4, y, w - 8, rowH - 1);
+            }
+            ctx.fillStyle = inBand
+              ? `rgba(251, 191, 36, ${(90 + 165 * b) / 255})`
+              : `rgba(148, 163, 184, ${(65 + 140 * b) / 255})`;
+            ctx.textAlign = "left";
+            ctx.fillText(label, 8, y + rowH * 0.74);
+
+            const baseY = y + rowH - 2;
+            ctx.strokeStyle = inBand ? "#e2e8f0" : "#475569";
+            ctx.lineWidth = 1.0;
+            ctx.beginPath();
+            ctx.moveTo(x0, baseY);
+            ctx.lineTo(x1, baseY);
+            ctx.stroke();
+
+            ticks.forEach((t) => {
+              const tx = x0 + ((t * 1e6 - fMin) / (fMax - fMin)) * (x1 - x0);
+              ctx.beginPath();
+              ctx.moveTo(tx, baseY - 6);
+              ctx.lineTo(tx, baseY);
+              ctx.stroke();
+              const txt = t.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+              ctx.fillText(txt, tx - 14, baseY - 7);
+            });
+          });
+
+          if (activeRow === -1) {
+            let bestDist = Infinity;
+            BAND_SPECS.forEach(([, fMin, fMax], idx) => {
+              const dist = state.freqHz < fMin ? fMin - state.freqHz : state.freqHz - fMax;
+              if (dist < bestDist) {
+                bestDist = dist;
+                activeRow = idx;
+                cursorRatio = state.freqHz < fMin ? 0.0 : 1.0;
+              }
+            });
+          }
+          const cx = x0 + cursorRatio * (x1 - x0);
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, 4);
+          ctx.lineTo(cx, h - 4);
+          ctx.stroke();
+        };
+      },
+    },
+    nixie_vfo: {
+      title: "Nixie Tube VFO Display",
+      desc: "8-digit orange Nixie readout; scroll wheel over any digit to step",
+      zone: "upperStack",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+        const steps = new Array(
+          10000000, 1000000, 100000, 10000, 1000, 100, 10, 1
+        );
+
+        canvas.addEventListener("wheel", (e) => {
+          if (state.editMode) return;
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const dir = e.deltaY < 0 ? 1 : -1;
+          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+          const idx = Math.max(0, Math.min(7, Math.floor(relX * 8)));
+          setFrequency(state.freqHz + dir * steps[idx]);
+        }, { passive: false });
+
+        return () => {
+          const w = Math.max(290, container.clientWidth || 340);
+          const h = 62;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+
+          ctx.fillStyle = "#0d0806";
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 2;
+          roundRectPath(ctx, 1, 1, w - 2, h - 2, 6);
+          ctx.stroke();
+
+          const digits = String(Math.max(0, state.freqHz)).padStart(8, "0").slice(-8);
+          const slotW = (w - 24) / 8.0;
+          ctx.font = "bold 28px 'DejaVu Sans Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          for (let i = 0; i < 8; i++) {
+            const x = 12 + i * slotW;
+            ctx.fillStyle = "rgba(95, 42, 8, 0.68)";
+            ctx.strokeStyle = "rgba(120, 53, 15, 0.38)";
+            ctx.lineWidth = 1;
+            roundRectPath(ctx, x + 2, 8, slotW - 4, h - 16, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(255, 100, 20, 0.10)";
+            ctx.fillText("8", x + slotW / 2, h / 2 + 1);
+
+            ctx.fillStyle = "#ff7b00";
+            ctx.shadowColor = "rgba(255, 123, 0, 0.65)";
+            ctx.shadowBlur = 8;
+            ctx.fillText(digits[i], x + slotW / 2, h / 2 + 1);
+            ctx.shadowBlur = 0;
+
+            if (i === 1 || i === 4) {
+              ctx.fillStyle = "#ff8c00";
+              ctx.beginPath();
+              ctx.arc(x + slotW - 1, h - 12, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.textBaseline = "alphabetic";
+        };
+      },
+    },
+
+    amber_meter: {
+      title: "Amber Sector Analog Meter",
+      desc: "Backlit S-Meter / RF Power / SWR / ALC needle gauge",
+      zone: "upperStack",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        return () => {
+          const w = Math.max(290, container.clientWidth || 340);
+          const h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+
+          ctx.fillStyle = "#2a2622";
+          ctx.fillRect(0, 0, w, h);
+
+          const b = state.backlight;
+          const grad = ctx.createRadialGradient(
+            w / 2, h * 0.95, 8,
+            w / 2, h * 0.95, w * 0.65
+          );
+          const c0 = `rgb(${Math.round(255 * b)},${Math.round(190 * b)},${Math.round(68 * b)})`;
+          const c1 = `rgb(${Math.round(217 * b)},${Math.round(119 * b)},${Math.round(6 * b)})`;
+          const c2 = `rgb(${Math.round(120 * b)},${Math.round(53 * b)},${Math.round(15 * b)})`;
+          grad.addColorStop(0.0, c0);
+          grad.addColorStop(0.75, c1);
+          grad.addColorStop(1.0, c2);
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = "#1c1917";
+          ctx.lineWidth = 2;
+          roundRectPath(ctx, 8, 8, w - 16, h - 16, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          let activeMode = state.manualMeterMode;
+          let rawVal = 0;
+          if (activeMode === "S-METER" && state.meters.power > 5) {
+            activeMode = "RF PWR";
+            rawVal = state.meters.power;
+          } else {
+            const keyMap = {
+              "S-METER": "s_meter",
+              "RF PWR": "power",
+              "SWR": "swr",
+              "ALC": "alc",
+            };
+            rawVal = state.meters[keyMap[activeMode]] || 0;
+          }
+          rawVal = Math.max(0, Math.min(255, rawVal));
+
+          const scales = {
+            "S-METER": [["1", "3", "5", "7", "9", "+20", "+40"], "S-UNITS"],
+            "RF PWR":  [["0", "20", "40", "60", "80", "100"], "WATTS"],
+            "SWR":     [["1.0", "1.3", "1.5", "2.0", "2.5", "3+"], "SWR"],
+            "ALC":     [["0", "2", "4", "6", "8", "10"], "ALC"],
+          };
+          const [labels, unit] = scales[activeMode] || scales["S-METER"];
+
+          const cx = w / 2.0;
+          const cy = h * 1.12;
+          const radius = Math.min(w * 0.46, h * 0.86);
+          const spanDeg = 84.0;
+          const startDeg = 90.0 + spanDeg / 2.0;
+
+          ctx.strokeStyle = "#1c1917";
+          ctx.fillStyle = "#1c1917";
+          ctx.lineWidth = 1.6;
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+
+          labels.forEach((lbl, i) => {
+            const frac = i / Math.max(1, labels.length - 1);
+            const ang = deg2rad(startDeg - frac * spanDeg);
+            ctx.beginPath();
+            ctx.moveTo(
+              cx + Math.cos(ang) * (radius - 8),
+              cy - Math.sin(ang) * (radius - 8)
+            );
+            ctx.lineTo(
+              cx + Math.cos(ang) * radius,
+              cy - Math.sin(ang) * radius
+            );
+            ctx.stroke();
+
+            const tx = cx + Math.cos(ang) * (radius + 14);
+            const ty = cy - Math.sin(ang) * (radius + 14) + 3;
+            ctx.fillText(lbl, tx, ty);
+          });
+
+          ctx.fillText(unit, cx, h * 0.82);
+
+          const nAng = deg2rad(startDeg - (rawVal / 255.0) * spanDeg);
+          ctx.strokeStyle = "#7f1d1d";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, h - 10);
+          ctx.lineTo(
+            cx + Math.cos(nAng) * (radius + 4),
+            cy - Math.sin(nAng) * (radius + 4)
+          );
+          ctx.stroke();
+        };
+      },
+    },
+    band_rotary: {
+      title: "Band Rotary Switch",
+      desc: "9-position vintage band selector (80M-6M)",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        const getIdx = () => {
+          const found = BAND_SPECS.findIndex(
+            ([, fMin, fMax]) => state.freqHz >= fMin && state.freqHz <= fMax
+          );
+          return found >= 0 ? found : 3;
+        };
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            const next = (getIdx() + dir + BAND_SPECS.length) % BAND_SPECS.length;
+            setFrequency(BAND_SPECS[next][3], true, 180);
+          },
+          onRightClick() {
+            const prev = (getIdx() - 1 + BAND_SPECS.length) % BAND_SPECS.length;
+            setFrequency(BAND_SPECS[prev][3], true, 180);
+          },
+        });
+
+        return () => {
+          const w = 136, h = 112;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.56, n = BAND_SPECS.length;
+          const activeIdx = getIdx();
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("BAND SELECT", cx, 11);
+
+          BAND_SPECS.forEach(([lbl], i) => {
+            const rad = deg2rad(-140.0 + (280.0 * i) / (n - 1) - 90.0);
+            ctx.fillStyle = i === activeIdx ? "#fbbf24" : "#94a3b8";
+            ctx.fillText(
+              lbl,
+              cx + Math.cos(rad) * 45.0,
+              cy + Math.sin(rad) * 39.0 + 3
+            );
+          });
+
+          const ang = -140.0 + (280.0 * activeIdx) / (n - 1) - 90.0;
+          drawVintageKnob(ctx, cx, cy, 22.0, ang, true);
+        };
+      },
+    },
+
+    mode_rotary: {
+      title: "Mode Rotary Switch",
+      desc: "6-position selector: LSB / USB / AM / FM / CW-U / DATA-U",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+        const modes = ["LSB", "USB", "AM", "FM", "CW-U", "DATA-U"];
+        const angles = [-115.0, -70.0, -25.0, 25.0, 70.0, 115.0];
+
+        const getIdx = () => {
+          const idx = modes.indexOf(state.mode);
+          return idx >= 0 ? idx : 1;
+        };
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            const next = (getIdx() + dir + modes.length) % modes.length;
+            setMode(modes[next]);
+          },
+          onRightClick() {
+            const prev = (getIdx() - 1 + modes.length) % modes.length;
+            setMode(modes[prev]);
+          },
+        });
+
+        return () => {
+          const w = 134, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.62;
+          const activeIdx = getIdx();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("MODE SELECT", cx, 11);
+
+          modes.forEach((lbl, i) => {
+            const rad = deg2rad(angles[i] - 90.0);
+            ctx.fillStyle = i === activeIdx ? "#fbbf24" : "#e2e8f0";
+            ctx.fillText(
+              lbl,
+              cx + Math.cos(rad) * 46.0,
+              cy + Math.sin(rad) * 34.0 + 3
+            );
+          });
+
+          drawVintageKnob(ctx, cx, cy, 20.0, angles[activeIdx] - 90.0, true);
+        };
+      },
+    },
+
+    main_flywheel: {
+      title: "Weighted Main VFO Flywheel",
+      desc: "Dimpled spinner flywheel; drag vertically or scroll wheel to tune",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+        let angle = 0;
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            angle = (angle + dir * 16) % 360;
+            setFrequency(state.freqHz + dir * state.stepHz);
+          },
+          onDragDelta(dy) {
+            const ticks = Math.trunc(dy / 3);
+            if (ticks !== 0) {
+              angle = (angle + ticks * 10) % 360;
+              setFrequency(state.freqHz + ticks * state.stepHz);
+            }
+          },
+        });
+
+        return () => {
+          const w = 98, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          drawVintageKnob(
+            ctx,
+            w / 2.0,
+            h / 2.0,
+            Math.min(w, h) * 0.45,
+            angle,
+            false
+          );
+        };
+      },
+    },
+
+    tuning_step: {
+      title: "Tuning Step Switch",
+      desc: "3-position rate selector: 10 Hz / 100 Hz / 1 kHz",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+        const options = [["10 Hz", 10], ["100 Hz", 100], ["1 kHz", 1000]];
+        const angles = [-55.0, 0.0, 55.0];
+
+        const getIdx = () => {
+          const idx = options.findIndex(([, hz]) => hz === state.stepHz);
+          return idx >= 0 ? idx : 1;
+        };
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            const next = (getIdx() + dir + options.length) % options.length;
+            state.stepHz = options[next][1];
+            renderAll();
+          },
+          onRightClick() {
+            const prev = (getIdx() - 1 + options.length) % options.length;
+            state.stepHz = options[prev][1];
+            renderAll();
+          },
+        });
+
+        return () => {
+          const w = 116, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.62;
+          const activeIdx = getIdx();
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("TUNING STEP", cx, 11);
+
+          options.forEach(([lbl], i) => {
+            const rad = deg2rad(angles[i] - 90.0);
+            ctx.fillStyle = i === activeIdx ? "#fbbf24" : "#cbd5e1";
+            ctx.fillText(
+              lbl,
+              cx + Math.cos(rad) * 38.0,
+              cy + Math.sin(rad) * 32.0 + 3
+            );
+          });
+
+          drawVintageKnob(ctx, cx, cy, 20.0, angles[activeIdx] - 90.0, true);
+        };
+      },
+    },
+    toggle_nb: makeChromeToggleModule(
+      "Noise Blanker Toggle",
+      "NOISE BLK",
+      false,
+      () => state.nb,
+      (v) => setNb(v)
+    ),
+    toggle_nr: makeChromeToggleModule(
+      "Noise Reduction Toggle",
+      "NOISE RED",
+      false,
+      () => state.nr,
+      (v) => setNr(v)
+    ),
+    toggle_atu: makeChromeToggleModule(
+      "ATU Momentary Toggle",
+      "ATU TUNE",
+      true,
+      () => state.atuActive,
+      () => triggerAtu()
+    ),
+
+    if_shift: {
+      title: "IF Shift Knob (-1.2k to +1.2k)",
+      desc: "Center-detented passband shift; right-click to zero",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) { setIfShift(state.ifShiftHz + dir * 40); },
+          onDragDelta(dy) { setIfShift(state.ifShiftHz + Math.round(dy * 10)); },
+          onRightClick() { setIfShift(0); },
+        });
+
+        return () => {
+          const w = 96, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.60;
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("IF SHIFT", cx, 11);
+
+          ctx.font = "bold 8px sans-serif";
+          ctx.fillStyle = state.ifShiftHz !== 0 ? "#fbbf24" : "#94a3b8";
+          const lbl = state.ifShiftHz === 0
+            ? "0 Hz"
+            : `${state.ifShiftHz > 0 ? "+" : ""}${state.ifShiftHz}`;
+          ctx.fillText(lbl, cx, 23);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.textAlign = "left";
+          ctx.fillText("-1.2k", 4, h - 6);
+          ctx.textAlign = "right";
+          ctx.fillText("+1.2k", w - 4, h - 6);
+
+          const ang = (state.ifShiftHz / 1200.0) * 135.0 - 90.0;
+          drawVintageKnob(ctx, cx, cy, 22.0, ang, true);
+        };
+      },
+    },
+
+    notch_knob: {
+      title: "Manual Notch Knob",
+      desc: "OFF at CCW stop, 100 Hz-3 kHz sweep; right-click for OFF",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            if (dir > 0) setNotch(state.notchHz === 0 ? 100 : state.notchHz + 50);
+            else setNotch(state.notchHz <= 100 ? 0 : state.notchHz - 50);
+          },
+          onDragDelta(dy) {
+            const base = state.notchHz === 0 && dy > 0 ? 100 : state.notchHz;
+            setNotch(base + Math.round(dy * 15));
+          },
+          onRightClick() { setNotch(0); },
+        });
+
+        return () => {
+          const w = 96, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.60;
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("NOTCH", cx, 11);
+
+          ctx.font = "bold 8px sans-serif";
+          ctx.fillStyle = state.notchHz > 0 ? "#fbbf24" : "#94a3b8";
+          ctx.fillText(state.notchHz === 0 ? "OFF" : `${state.notchHz} Hz`, cx, 23);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.textAlign = "left";
+          ctx.fillText("OFF", 6, h - 6);
+          ctx.textAlign = "right";
+          ctx.fillText("3kHz", w - 6, h - 6);
+
+          const frac = state.notchHz === 0 ? 0.0 : state.notchHz / 3000.0;
+          const ang = -135.0 + frac * 270.0 - 90.0;
+          drawVintageKnob(ctx, cx, cy, 22.0, ang, true);
+        };
+      },
+    },
+
+    dial_dimmer: {
+      title: "Incandescent Lamp Dimmer",
+      desc: "Adjusts warm dial and analog meter lamp brightness",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        const setDimmer = (v) => {
+          state.backlight = Math.max(0.15, Math.min(1.0, v));
+          renderAll();
+        };
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) { setDimmer(state.backlight + dir * 0.06); },
+          onDragDelta(dy) { setDimmer(state.backlight + dy * 0.008); },
+        });
+
+        return () => {
+          const w = 96, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.58;
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("DIAL DIMMER", cx, 11);
+
+          ctx.fillStyle = "#94a3b8";
+          ctx.textAlign = "left";
+          ctx.fillText("LO", 6, h - 6);
+          ctx.textAlign = "right";
+          ctx.fillText("HI", w - 6, h - 6);
+
+          const ang = -135.0 + ((state.backlight - 0.15) / 0.85) * 270.0 - 90.0;
+          drawVintageKnob(ctx, cx, cy, 24.0, ang, true);
+        };
+      },
+    },
+
+    meter_select: {
+      title: "Meter Function Switch",
+      desc: "4-position selector for S-METER / RF PWR / SWR / ALC",
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+        const modes = ["S-METER", "RF PWR", "SWR", "ALC"];
+        const angles = [-66.0, -22.0, 22.0, 66.0];
+
+        const getIdx = () => {
+          const idx = modes.indexOf(state.manualMeterMode);
+          return idx >= 0 ? idx : 0;
+        };
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            const next = (getIdx() + dir + modes.length) % modes.length;
+            state.manualMeterMode = modes[next];
+            renderAll();
+          },
+          onRightClick() {
+            const prev = (getIdx() - 1 + modes.length) % modes.length;
+            state.manualMeterMode = modes[prev];
+            renderAll();
+          },
+        });
+
+        return () => {
+          const w = 146, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.64;
+          const activeIdx = getIdx();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("METER SELECT", cx, 10);
+
+          modes.forEach((lbl, i) => {
+            const rad = deg2rad(angles[i] - 90.0);
+            ctx.fillStyle = i === activeIdx ? "#fbbf24" : "#e2e8f0";
+            ctx.fillText(
+              lbl,
+              cx + Math.cos(rad) * 56.0,
+              cy + Math.sin(rad) * 36.0 + 3
+            );
+          });
+
+          drawVintageKnob(ctx, cx, cy, 18.0, angles[activeIdx] - 90.0, true);
+        };
+      },
+    },
+  };
+  function makeChromeToggleModule(title, label, momentary, getState, onToggle) {
+    return {
+      title,
+      desc: momentary
+        ? `Momentary chrome bat-handle toggle (${label})`
+        : `Latching 3D chrome bat-handle toggle (${label})`,
+      zone: "apron",
+      create(container) {
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        canvas.addEventListener("mousedown", (e) => {
+          if (state.editMode || e.button !== 0) return;
+          if (momentary) onToggle(true);
+          else onToggle(!getState());
+        });
+
+        return () => {
+          const w = 82, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2.0, cy = h * 0.58;
+          const isOn = !!getState();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(label, cx, 11);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 1.2;
+          roundRectPath(ctx, cx - 17, cy - 23, 34, 46, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = "bold 8px sans-serif";
+          ctx.fillStyle = isOn ? "#b45309" : "#1e293b";
+          ctx.fillText(momentary ? "TUNE" : "ON", cx, cy - 13);
+          ctx.fillStyle = isOn ? "#475569" : "#0f172a";
+          ctx.fillText(momentary ? "RDY" : "OFF", cx, cy + 20);
+
+          const collar = ctx.createRadialGradient(
+            cx - 3, cy - 3, 1,
+            cx - 3, cy - 3, 12
+          );
+          collar.addColorStop(0.0, "#f8fafc");
+          collar.addColorStop(0.6, "#94a3b8");
+          collar.addColorStop(1.0, "#334155");
+          ctx.fillStyle = collar;
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#090d16";
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          const dirY = isOn ? -1.0 : 1.0;
+          const tipY = cy + dirY * 23.0;
+          ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+          ctx.beginPath();
+          ctx.moveTo(cx + 1, cy);
+          ctx.lineTo(cx + 8, tipY + 3);
+          ctx.lineTo(cx + 14, tipY + 3);
+          ctx.lineTo(cx + 4, cy);
+          ctx.closePath();
+          ctx.fill();
+
+          const chrome = ctx.createLinearGradient(cx - 5, cy, cx + 5, cy);
+          chrome.addColorStop(0.0, "#64748b");
+          chrome.addColorStop(0.35, "#ffffff");
+          chrome.addColorStop(0.7, "#cbd5e1");
+          chrome.addColorStop(1.0, "#334155");
+          ctx.fillStyle = chrome;
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(cx - 2.2, cy);
+          ctx.lineTo(cx - 4.8, tipY);
+          ctx.lineTo(cx + 4.8, tipY);
+          ctx.lineTo(cx + 2.2, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.ellipse(cx, tipY, 4.8, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (isOn) {
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath();
+            ctx.arc(cx, tipY, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        };
+      },
+    };
+  }
+
+  const STORAGE_KEY = "wavedeck_custom_faceplate_v1";
+  const DEFAULT_LAYOUT = {
+    upperMain: ["slide_rule"],
+    upperStack: ["nixie_vfo", "amber_meter"],
+    apron: [
+      "band_rotary",
+      "mode_rotary",
+      "main_flywheel",
+      "tuning_step",
+      "toggle_nb",
+      "toggle_nr",
+      "toggle_atu",
+      "if_shift",
+      "notch_knob",
+      "dial_dimmer",
+      "meter_select",
+    ],
+  };
+
+  function loadLayout() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && saved.upperMain && saved.upperStack && saved.apron) {
+        return saved;
+      }
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+  }
+
+  let layout = loadLayout();
+  let activeRenderers = new Array();
+  let modalTarget = null;
+
+  function saveLayout() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+  }
+
+  function renderAll() {
+    activeRenderers.forEach((fn) => fn());
+  }
+
+  function mountSlot(slotEl, zone, index, moduleId) {
+    slotEl.innerHTML = "";
+    const tag = document.createElement("div");
+    tag.className = "slot-edit-tag";
+    tag.textContent = "SWAP";
+    slotEl.appendChild(tag);
+
+    const mod = WIDGET_CATALOG[moduleId];
+    if (mod) {
+      const drawFn = mod.create(slotEl);
+      activeRenderers.push(drawFn);
     }
 
-    const ws = new WebSocket("ws://127.0.0.1:8765");
-    ws.binaryType = "arraybuffer";
-    const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
-    const qsy = (hz) => send({ cmd: "SET_FREQ", freq_hz: hz });
-    const setM = (mode) => send({ cmd: "SET_MODE", mode });
-    const fmt = (hz) => { const s = String(Math.round(hz)).padStart(9, "0"); return `${Number(s.slice(0,3))}.${s.slice(3,6)}.${s.slice(6,9)}`; };
-    function wheelVfo(e) { e.preventDefault(); qsy(curHz + (e.deltaY < 0 ? 500 : -500)); }
-    function promptVfo() { const v = prompt("Frequency (MHz or Hz):", (curHz/1e6).toFixed(6)); if (v && Number(v) > 0) qsy(Number(v) < 1000 ? Math.round(Number(v)*1e6) : Math.round(Number(v))); }
-    function clickTune(e) { const r = e.target.getBoundingClientRect(); qsy(Math.round((sdrCenter - sdrRate/2) + ((e.clientX - r.left)/r.width)*sdrRate)); }
-
-    ws.onopen = () => send({ cmd: "UI_HELLO" });
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        const msg = JSON.parse(ev.data);
-        if (msg.event === "rig.state") {
-          const d = msg.data; curHz = d.freq_hz;
-          document.getElementById("rig-title").textContent = `${d.model} — Custom Deck`;
-          document.getElementById("vfo-val").textContent = fmt(d.freq_hz);
-          document.getElementById("mode-lbl").textContent = `Mode: ${d.mode}`;
-          document.getElementById("pwr-lbl").textContent = `RF Power: ${d.rf_power} W`;
-          document.getElementById("tx-pill").textContent = d.tx ? "TX ON" : "RX";
-          const poW = (d.tx && d.po_raw > 0) ? Math.round(Math.pow(d.po_raw / 255, 0.65) * 105) : 0;
-          const swr = (d.tx && d.swr_raw > 0) ? (1.0 + Math.pow(d.swr_raw / 255, 1.5) * 4.0) : 1.0;
-          if (window.updateAnalogMeter) window.updateAnalogMeter({ tx: Boolean(d.tx), sDbm: Number(d.s_meter_dbm ?? -127), poWatts: poW, swr, alcRaw: Number(d.alc_raw ?? 0) });
-        } else if (msg.event === "modem.decode") {
-          const box = document.getElementById("dec-log");
-          box.textContent += `[${msg.data.protocol}] ${msg.data.text}\n`;
-          box.scrollTop = box.scrollHeight;
-        }
-        return;
-      }
-      const dv = new DataView(ev.data);
-      if (dv.getUint32(0, true) === 0x41554430 || ev.data.byteLength < 12 + 256*4) return;
-      sdrCenter = dv.getFloat64(0, true); sdrRate = dv.getUint32(8, true);
-      const bins = new Float32Array(ev.data, 12);
-      sCtx.fillStyle = "#05080c"; sCtx.fillRect(0, 0, 1024, 120);
-      sCtx.strokeStyle = "#58a6ff"; sCtx.beginPath();
-      const row = wCtx.createImageData(1024, 1);
-      for (let x = 0; x < 1024; x++) {
-        const b = bins[Math.floor((x / 1024) * bins.length)];
-        const norm = Math.max(0, Math.min(1, (b + 125) / 70));
-        const y = 120 - norm * 115;
-        x === 0 ? sCtx.moveTo(x, y) : sCtx.lineTo(x, y);
-        row.data[x*4] = Math.round(norm * 255); row.data[x*4+1] = Math.round(norm * 190); row.data[x*4+2] = Math.round(60 + (1-norm)*180); row.data[x*4+3] = 255;
-      }
-      sCtx.stroke();
-      wCtx.drawImage(wCtx.canvas, 0, 0, 1024, 139, 0, 1, 1024, 139);
-      wCtx.putImageData(row, 0, 0);
+    slotEl.onclick = () => {
+      if (!state.editMode) return;
+      openSwapModal(zone, index);
     };
-  </script>
+  }
+
+  function buildFaceplate() {
+    activeRenderers = new Array();
+
+    document.querySelectorAll(".upper-slots .module-slot").forEach((slotEl) => {
+      const zone = slotEl.dataset.zone;
+      const idx = Number(slotEl.dataset.index);
+      mountSlot(slotEl, zone, idx, layout[zone][idx]);
+    });
+
+    const apronContainer = document.getElementById("apronSlots");
+    apronContainer.innerHTML = "";
+    layout.apron.forEach((moduleId, idx) => {
+      const slotEl = document.createElement("div");
+      slotEl.className = "module-slot";
+      slotEl.dataset.zone = "apron";
+      slotEl.dataset.index = String(idx);
+      apronContainer.appendChild(slotEl);
+      mountSlot(slotEl, "apron", idx, moduleId);
+    });
+
+    if (state.editMode) {
+      const addSlot = document.createElement("button");
+      addSlot.className = "cockpit-btn";
+      addSlot.style.height = "98px";
+      addSlot.style.padding = "0 14px";
+      addSlot.textContent = "+ Add Control";
+      addSlot.onclick = () => openSwapModal("apron", layout.apron.length);
+      apronContainer.appendChild(addSlot);
+    }
+
+    renderAll();
+  }
+
+  const btnCustomize = document.getElementById("btnCustomize");
+  const btnResetLayout = document.getElementById("btnResetLayout");
+  const swapModal = document.getElementById("swapModal");
+  const moduleChoices = document.getElementById("moduleChoices");
+
+  btnCustomize.addEventListener("click", () => {
+    state.editMode = !state.editMode;
+    document.body.classList.toggle("edit-mode", state.editMode);
+    btnCustomize.classList.toggle("active", state.editMode);
+    btnCustomize.textContent = state.editMode
+      ? "✓ Done Customizing"
+      : "⚙ Customize Faceplate";
+    btnResetLayout.style.display = state.editMode ? "inline-flex" : "none";
+    buildFaceplate();
+  });
+
+  btnResetLayout.addEventListener("click", () => {
+    layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+    saveLayout();
+    buildFaceplate();
+  });
+
+  function openSwapModal(zone, index) {
+    modalTarget = { zone, index };
+    const isAdding = zone === "apron" && index >= layout.apron.length;
+    document.getElementById("swapModalTitle").textContent = isAdding
+      ? "ADD CONTROL TO APRON"
+      : `SWAP MODULE (${zone.toUpperCase()} #${index + 1})`;
+
+    const canReorder = zone === "apron" && !isAdding;
+    document.getElementById("btnMoveLeft").style.display =
+      canReorder && index > 0 ? "inline-flex" : "none";
+    document.getElementById("btnMoveRight").style.display =
+      canReorder && index < layout.apron.length - 1 ? "inline-flex" : "none";
+    document.getElementById("btnRemoveSlot").style.display =
+      canReorder && layout.apron.length > 1 ? "inline-flex" : "none";
+
+    moduleChoices.innerHTML = "";
+    Object.entries(WIDGET_CATALOG).forEach(([id, mod]) => {
+      const compatible = zone === "apron"
+        ? mod.zone === "apron"
+        : mod.zone !== "apron";
+      if (!compatible) return;
+
+      const btn = document.createElement("button");
+      btn.className = "module-choice";
+      btn.innerHTML = `<strong>${mod.title}</strong><span>${mod.desc}</span>`;
+      btn.onclick = () => {
+        layout[zone][index] = id;
+        saveLayout();
+        closeSwapModal();
+        buildFaceplate();
+      };
+      moduleChoices.appendChild(btn);
+    });
+
+    swapModal.classList.add("open");
+  }
+
+  function closeSwapModal() {
+    swapModal.classList.remove("open");
+    modalTarget = null;
+  }
+
+  document.getElementById("btnCloseModal").onclick = closeSwapModal;
+  swapModal.addEventListener("click", (e) => {
+    if (e.target === swapModal) closeSwapModal();
+  });
+
+  document.getElementById("btnMoveLeft").onclick = () => {
+    if (!modalTarget || modalTarget.zone !== "apron" || modalTarget.index <= 0) return;
+    const i = modalTarget.index;
+    const tmp = layout.apron[i - 1];
+    layout.apron[i - 1] = layout.apron[i];
+    layout.apron[i] = tmp;
+    saveLayout();
+    closeSwapModal();
+    buildFaceplate();
+  };
+
+  document.getElementById("btnMoveRight").onclick = () => {
+    if (!modalTarget || modalTarget.zone !== "apron") return;
+    if (modalTarget.index >= layout.apron.length - 1) return;
+    const i = modalTarget.index;
+    const tmp = layout.apron[i];
+    layout.apron[i] = layout.apron[i + 1];
+    layout.apron[i + 1] = tmp;
+    saveLayout();
+    closeSwapModal();
+    buildFaceplate();
+  };
+
+  document.getElementById("btnRemoveSlot").onclick = () => {
+    if (!modalTarget || modalTarget.zone !== "apron") return;
+    layout.apron.splice(modalTarget.index, 1);
+    saveLayout();
+    closeSwapModal();
+    buildFaceplate();
+  };
+
+  const btnRigctld = document.getElementById("btnRigctld");
+  const rigctlModal = document.getElementById("rigctlModal");
+  const btnToggleRigctlEnable = document.getElementById("btnToggleRigctlEnable");
+  state.rigctldEnabled = true;
+  state.stationCfg = {};
+
+  function updateRigctlUi() {
+    const on = !!state.rigctldEnabled;
+    btnRigctld.textContent = on ? "🔌 RIGCTLD :4532 ON" : "🔌 RIGCTLD :4532 OFF";
+    btnRigctld.style.borderColor = on ? "#22c55e" : "#f59e0b";
+    btnRigctld.style.color = on ? "#4ade80" : "#fbbf24";
+    btnToggleRigctlEnable.textContent = on ? "Disable TCP Bridge" : "Enable TCP Bridge";
+    btnToggleRigctlEnable.classList.toggle("active", on);
+  }
+  updateRigctlUi();
+
+  btnRigctld.onclick = () => {
+    sendBus("GET_SETUP", {});
+    rigctlModal.classList.add("open");
+  };
+  document.getElementById("btnCloseRigctl").onclick = () => rigctlModal.classList.remove("open");
+  rigctlModal.addEventListener("click", (e) => {
+    if (e.target === rigctlModal) rigctlModal.classList.remove("open");
+  });
+  btnToggleRigctlEnable.onclick = () => {
+    const next = !state.rigctldEnabled;
+    state.rigctldEnabled = next;
+    const cfg = { ...(state.stationCfg || {}), rigctld_enabled: next };
+    sendBus("SAVE_SETUP", { config: cfg });
+    updateRigctlUi();
+  };
+  document.getElementById("btnCopyRigctlAddr").onclick = () => {
+    navigator.clipboard.writeText("127.0.0.1:4532");
+    const b = document.getElementById("btnCopyRigctlAddr");
+    b.textContent = "✓ Copied!";
+    setTimeout(() => { b.textContent = "Copy 127.0.0.1:4532"; }, 1500);
+  };
+
+  document.getElementById("btnToggleTrace").onclick = () => {
+    const dp = document.getElementById("diagPanel");
+    dp.style.display = dp.style.display === "none" ? "block" : "none";
+  };
+
+  window.addEventListener("resize", renderAll);
+  buildFaceplate();
+  connectBus();
+})();
+</script>
 </body>
 </html>

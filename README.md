@@ -21,7 +21,7 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 * **60 FPS Panadapter & Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio sub-waterfall with click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
 * **Built-In Hardware Safety & Watchdogs:** Automatic PTT unkey failsafe on WebSocket disconnect, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
 * **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
-* **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, *Daylight Shack*, *Field Logbook*), toggleable panel drawers, and a blank starter faceplate (`ui/custom.html`) for custom station overlays.
+* **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, *Daylight Shack*, *Field Logbook*), toggleable panel drawers, and a modular click-and-swap faceplate builder (`ui/custom.html`) featuring the vintage *Ol' Geezer's Radio* rack preset, live `RIGCTLD :4532` bridge controls, and swappable HTML5 Canvas instruments.
 
 ## Native Two-Way Digital & CW (v0.7.1-beta)
 * **Full Two-Way FT8 Station:** 79-tone 8-GFSK TX (`ft8code`), UTC slot scheduler, dual-pane Band Activity + Replies console, 4-step Auto-Sequencer, and `Drive` ALC control.

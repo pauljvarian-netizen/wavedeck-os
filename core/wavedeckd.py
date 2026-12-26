@@ -174,6 +174,7 @@ class RigDriver:
                         raw = self.ser.read_until(b"\xfd")
                     resp = " ".join(f"{b:02X}" for b in raw)
                 else:
+                    self.ser.reset_input_buffer()
                     self.ser.write(cmd.encode("ascii"))
                     raw = self.ser.read_until(self.terminator)
                     resp = raw.decode("ascii", errors="ignore").strip()
@@ -248,27 +249,34 @@ class RigDriver:
                     self.state["tx"] = m.group(1) != "0"
 
         self._poll_tick += 1
-        if self._poll_tick % 6 == 1:
-          for key, state_key, is_bool in [
-              ("freq_vfo_b", "freq_b_hz", False),
-              ("rf_power", "rf_power", False),
-              ("af_gain", "af_gain", False),
-              ("rf_gain", "rf_gain", False),
-              ("nb_status", "nb", True),
-              ("nr_status", "nr", True),
-              ("alc_meter", "alc_raw", False),
-              ("po_meter", "po_raw", False),
-              ("swr_meter", "swr_raw", False),
-          ]:
-              if key in self.read_cmds:
-                  spec = self.read_cmds[key]
-                  resp = self._transact(spec["send"])
-                  if resp:
-                      m = re.match(spec["match"], resp)
-                      if m:
-                          raw_str = m.group(1).replace(" ", "") if spec.get("bcd_val") else m.group(1)
-                          val = int(raw_str)
-                          self.state[state_key] = bool(val) if is_bool else val
+        if self.state.get("tx"):
+            for key, state_key in [("po_meter", "po_raw"), ("swr_meter", "swr_raw"), ("alc_meter", "alc_raw")]:
+                if key in self.read_cmds:
+                    spec = self.read_cmds[key]
+                    resp = self._transact(spec["send"])
+                    if resp:
+                        m = re.match(spec["match"], resp)
+                        if m:
+                            raw_str = m.group(1).replace(" ", "") if spec.get("bcd_val") else m.group(1)
+                            self.state[state_key] = int(raw_str)
+        secondary = [
+            ("freq_vfo_b", "freq_b_hz", False),
+            ("rf_power", "rf_power", False),
+            ("af_gain", "af_gain", False),
+            ("rf_gain", "rf_gain", False),
+            ("nb_status", "nb", True),
+            ("nr_status", "nr", True),
+        ]
+        key, state_key, is_bool = secondary[self._poll_tick % len(secondary)]
+        if key in self.read_cmds:
+            spec = self.read_cmds[key]
+            resp = self._transact(spec["send"])
+            if resp:
+                m = re.match(spec["match"], resp)
+                if m:
+                    raw_str = m.group(1).replace(" ", "") if spec.get("bcd_val") else m.group(1)
+                    val = int(raw_str)
+                    self.state[state_key] = bool(val) if is_bool else val
 
         self.state["timestamp"] = time.time()
         return self.state
@@ -544,7 +552,7 @@ class WaveDeckDaemon:
     async def poll_loop(self) -> None:
         while True:
             await self._enforce_tx_watchdogs()
-            state = self.driver.poll()
+            state = await asyncio.to_thread(self.driver.poll)
             if self.audio:
                 state["audio_rx_db"] = self.audio.rx_db
             if self.sdr:
@@ -553,7 +561,7 @@ class WaveDeckDaemon:
                 state["sdr_gain_db"] = self.sdr.gain_db
                 state["sdr_band"] = self.sdr.current_band
             await self.broadcast_json("rig.state", state)
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.075)
 
     async def audio_loop(self) -> None:
         if not self.audio:

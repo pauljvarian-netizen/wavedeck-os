@@ -14,7 +14,7 @@ transport:
   parity: N
   stop_bits: 1
   terminator: ";"
-  timeout_ms: 250
+  timeout_ms: 60
 
 capabilities:
   freq_min_hz: 30000
@@ -100,5 +100,9 @@ commands:
     vfo_swap: "SV;"
     vfo_a_to_b: "AB;"
     atu_tune: "AC002;"
+    set_if_shift: "IS00{sign}{mag};"
+    set_notch_on: "BP00001;"
+    set_notch_off: "BP00000;"
+    set_notch_freq: "BP01{step:03d};"
     ptt_on: "TX1;"
     ptt_off: "TX0;"
