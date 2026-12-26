@@ -1450,6 +1450,8 @@ function populateSetupModal(info) {
   document.getElementById("set-sdr").value = cfg.sdr_driver || "sdrplay";
   document.getElementById("set-call").value = (cfg.callsign && cfg.callsign !== "N0CALL") ? cfg.callsign : (document.getElementById("my-call").value || "N0CALL");
   document.getElementById("set-grid").value = (cfg.grid && cfg.grid !== "FN31") ? cfg.grid : (document.getElementById("my-grid").value || "FN31");
+  if (cfg.callsign && cfg.callsign !== "N0CALL") { document.getElementById("my-call").value = cfg.callsign; localStorage.setItem("wavedeck_mycall", cfg.callsign); }
+  if (cfg.grid) { document.getElementById("my-grid").value = cfg.grid; localStorage.setItem("wavedeck_mygrid", cfg.grid); }
   document.getElementById("set-rigctld").checked = cfg.rigctld_enabled !== false;
   if (!info.configured && (document.getElementById("my-call").value || "N0CALL") === "N0CALL") {
     document.getElementById("setup-modal").style.display = "flex";

@@ -61,10 +61,20 @@ def find_codec_output_device(match: str = "USB AUDIO  CODEC"):
 
 def configure_pulse_sink():
     try:
+        cards = subprocess.check_output(["pactl", "list", "short", "cards"], text=True, stderr=subprocess.DEVNULL)
+        for line in cards.splitlines():
+            if "BurrBrown" in line or "Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line:
+                card = line.split()[1]
+                for prof in ("output:analog-stereo+input:analog-stereo", "output:analog-stereo+input:mono-fallback", "output:analog-stereo"):
+                    if subprocess.run(["pactl", "set-card-profile", card, prof], stderr=subprocess.DEVNULL).returncode == 0:
+                        break
         out = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True, stderr=subprocess.DEVNULL)
         for line in out.splitlines():
-            if "usb-Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line:
-                subprocess.run(["pactl", "set-default-sink", line.split()[1]], stderr=subprocess.DEVNULL)
+            if "BurrBrown" in line or "usb-Burr-Brown" in line or "USB_AUDIO" in line or "CODEC" in line:
+                sink = line.split()[1]
+                subprocess.run(["pactl", "set-default-sink", sink], stderr=subprocess.DEVNULL)
+                subprocess.run(["pactl", "set-sink-mute", sink, "0"], stderr=subprocess.DEVNULL)
+                subprocess.run(["pactl", "set-sink-volume", sink, "100%"], stderr=subprocess.DEVNULL)
                 return
     except Exception:
         pass
@@ -116,7 +126,7 @@ def synth_cw(text: str, hz: float = 700.0, wpm: int = 20, tx_gain: float = 0.12)
     e = np.concatenate(segs)
     return (tx_gain * e * np.sin(2.0 * np.pi * hz * np.arange(len(e)) / FS)).astype(np.float32)
 
-def synth_bpsk31(text: str, hz: float) -> np.ndarray:
+def synth_bpsk31(text: str, hz: float, tx_gain: float = 0.25) -> np.ndarray:
     sps = int(FS / 31.25)  # 256 samples/symbol
     bits = "0" * 24 + "".join(INV_VARI[c] + "00" for c in text if c in INV_VARI) + "1" * 16
     phase, segs = 1.0, []
@@ -129,7 +139,7 @@ def synth_bpsk31(text: str, hz: float) -> np.ndarray:
     bb = np.concatenate(segs)
     return (tx_gain * bb * np.cos(2 * np.pi * hz * np.arange(len(bb)) / FS)).astype(np.float32)
 
-def synth_rtty(text: str, hz: float) -> np.ndarray:
+def synth_rtty(text: str, hz: float, tx_gain: float = 0.25) -> np.ndarray:
     spb = int(round(FS / 45.45))  # 176 samples/bit
     freqs = [hz + 85.0] * 1600
     figs = False
