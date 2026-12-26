@@ -23,6 +23,10 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 * **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
 * **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, *Daylight Shack*, *Field Logbook*), toggleable panel drawers, and a modular click-and-swap faceplate builder (`ui/custom.html`) featuring the vintage *Ol' Geezer's Radio* rack preset, live `RIGCTLD :4532` bridge controls, and swappable HTML5 Canvas instruments.
 
+### Modular Custom Faceplate Builder (`ui/custom.html`)
+![Ol' Geezer's Radio Custom Faceplate](docs/images/ol-geezers-radio.png)
+*The default **Ol' Geezer's Radio** rack preset in `ui/custom.html` — featuring an 11-band illuminated slide-rule dial, 8-digit Nixie VFO, backlit analog sector meter, weighted flywheel, 3D chrome bat-handle toggles, click-and-swap module slots, and a built-in `RIGCTLD :4532` bridge toggle.*
+
 ## Native Two-Way Digital & CW (v0.7.1-beta)
 * **Full Two-Way FT8 Station:** 79-tone 8-GFSK TX (`ft8code`), UTC slot scheduler, dual-pane Band Activity + Replies console, 4-step Auto-Sequencer, and `Drive` ALC control.
 * **Native RX/TX Engines:** FT8, FT4, WSPR, 4ms Goertzel CW, Squaring-AFC BPSK31, and ATC RTTY.
