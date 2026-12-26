@@ -480,6 +480,7 @@
 
       const sel = document.getElementById("psk-rtty-sel");
       sel.classList.toggle("active", sel.value !== "OFF");
+      loadModeTxDrive();
     }
     function setBand(hz) {
       sendCmd({cmd: "SET_FREQ", freq_hz: hz});
@@ -546,11 +547,22 @@
       const pct = Math.max(0, Math.min(100, Number(document.getElementById("tx-drive")?.value ?? 50)));
       return Number((0.005 * Math.pow(170.0, pct / 100.0)).toFixed(4));
     }
+    function loadModeTxDrive() {
+      localStorage.removeItem("wavedeck_txdrive_log_v1");
+      const proto = activeTxProtocol();
+      const defPct = proto === "PSK31" ? 25 : 50;
+      const saved = localStorage.getItem("wavedeck_txdrive_" + proto);
+      const v = Math.max(0, Math.min(100, Number(saved !== null ? saved : defPct)));
+      const sl = document.getElementById("tx-drive");
+      const lbl = document.getElementById("tx-drv-lbl");
+      if (sl) sl.value = v;
+      if (lbl) lbl.textContent = Math.round(v) + "%";
+    }
     function updateTxDriveUi(pct) {
       const v = Math.max(0, Math.min(100, Number(pct)));
       const lbl = document.getElementById("tx-drv-lbl");
       if (lbl) lbl.textContent = Math.round(v) + "%";
-      localStorage.setItem("wavedeck_txdrive_log_v1", String(v));
+      localStorage.setItem("wavedeck_txdrive_" + activeTxProtocol(), String(v));
     }
     function setQsoSeqStatus(label, active = true) {
       const el = document.getElementById("qso-seq-badge");
@@ -1227,7 +1239,7 @@
       if (el) el.style.display = show ? "" : "none";
     }
     const sc = localStorage.getItem("wavedeck_mycall"); if (sc) document.getElementById("my-call").value = sc;
-    const sd = localStorage.getItem("wavedeck_txdrive_log_v1"); if (sd !== null) { document.getElementById("tx-drive").value = sd; updateTxDriveUi(sd); } else { updateTxDriveUi(50); }
+    loadModeTxDrive();
     const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) document.getElementById("my-grid").value = sg;
     const savedTheme = localStorage.getItem("wavedeck_theme");
     if (savedTheme) {
