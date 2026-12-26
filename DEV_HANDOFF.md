@@ -8,6 +8,7 @@ Current State
 
 • Local Dev Environment: Configured VS Code with venv-host Python interpreter, AGENTS.md project/RF-safety rules committed, and local Ollama (wavedeck-coder) connected via Continue extension for quick edits/audits.
 • Audits Completed: wavedeckd.py audited against AGENTS.md (clean, no issues found).
+• Recent Fixes (Dec 26, 2026): Synced station callsign/grid to TX macro bar on startup (ui/index.html) and fixed BPSK31/RTTY TX gain args and PipeWire/PulseAudio USB Audio CODEC analog-stereo sink routing (plugins/tx_engine.py).
 • Active Features: Click-and-swap faceplate builder (ui/custom.html) in progress; Windows 11 compatibility verification ongoing.
 
 Next Priorities
