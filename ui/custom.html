@@ -423,7 +423,8 @@
 
   function connectBus() {
     try {
-      ws = new WebSocket("ws://127.0.0.1:8765");
+      const wsHost = window.location.hostname || "127.0.0.1";
+      ws = new WebSocket(`ws://${wsHost}:8765`);
       ws.binaryType = "arraybuffer";
       ws.onopen = () => {
         wsStatusEl.textContent = "BUS CONNECTED";
@@ -435,6 +436,12 @@
         if (evt.data instanceof ArrayBuffer) return;
         try {
           const msg = JSON.parse(evt.data);
+          if (msg.event === "bus.shutdown") {
+            window.wavedeckShutDown = true;
+            wsStatusEl.textContent = "DAEMON STOPPED";
+            wsStatusEl.className = "ws-pill";
+            return;
+          }
           if ((msg.event === "setup.info" || msg.event === "setup.saved") && msg.data) {
             const cfg = msg.data.config || msg.data;
             state.stationCfg = cfg;
@@ -481,7 +488,7 @@
       ws.onclose = () => {
         wsStatusEl.textContent = "SIM / STANDALONE";
         wsStatusEl.className = "ws-pill sim";
-        setTimeout(connectBus, 3000);
+        if (!window.wavedeckShutDown) setTimeout(connectBus, 3000);
       };
       ws.onerror = () => { ws.close(); };
     } catch (_) {}

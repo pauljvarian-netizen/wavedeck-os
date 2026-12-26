@@ -7,7 +7,7 @@ WaveDeck-OS Development Handoff
 Current State
 
 • Local Dev Environment: Configured VS Code with venv-host Python interpreter, AGENTS.md project/RF-safety rules committed, and local Ollama (wavedeck-coder) connected via Continue extension for quick edits/audits.
-• Audits Completed: wavedeckd.py audited against AGENTS.md (clean, no issues found).
+• Audits Completed: wavedeckd.py, rigs/ftdx10.yaml, ui/index.html, and ui/custom.html audited against AGENTS.md (clean, zero private IPs/paths, bus.shutdown & remote host support verified).
 • Recent Fixes & Features (Dec 26, 2026):
   - Synced station callsign/grid to TX macro bar on startup (ui/index.html) and fixed BPSK31/RTTY TX gain args and PipeWire/PulseAudio USB Audio CODEC analog-stereo sink routing (plugins/tx_engine.py).
   - Built modular click-and-swap faceplate builder (ui/custom.html) with the "Ol' Geezer's Radio" vintage rack preset (11-band illuminated slide-rule dial, 8-digit Nixie VFO, amber analog sector meter, weighted flywheel, rotary switches, and 3D chrome bat-handle toggles) plus top-bar switcher in ui/index.html.
