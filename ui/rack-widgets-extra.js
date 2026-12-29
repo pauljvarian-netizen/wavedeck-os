@@ -367,5 +367,147 @@
     }
     catalog.blank_upper = makeBlankSlot("upper", 88, 220);
     catalog.blank_apron = makeBlankSlot("apron", 98, 92);
+
+    catalog.rig_status_panel = {
+      title: "Rig & Audio Status Monitor",
+      desc: "Informative readout for Rig link, RX/TX beacon, USB Audio, rigctld :4532, and live level bar",
+      zone: "upper",
+      group: "informative",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:100%;height:100%;min-height:178px;background:#0b111c;border:1px solid #334155;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;font-family:ui-monospace,monospace;";
+
+        const top = document.createElement("div");
+        top.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+        const rigLbl = document.createElement("strong");
+        rigLbl.style.cssText = "color:#f8fafc;font-size:13px;letter-spacing:0.4px;";
+        const txPill = document.createElement("span");
+        txPill.style.cssText = "padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;";
+        top.append(rigLbl, txPill);
+
+        const grid = document.createElement("div");
+        grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;";
+
+        const barWrap = document.createElement("div");
+        barWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;";
+        const barLbl = document.createElement("div");
+        barLbl.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;";
+        const barTrack = document.createElement("div");
+        barTrack.style.cssText = "height:8px;background:#020617;border:1px solid #1e293b;border-radius:4px;overflow:hidden;";
+        const barFill = document.createElement("div");
+        barFill.style.cssText = "height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width 0.1s;";
+        barTrack.appendChild(barFill);
+        barWrap.append(barLbl, barTrack);
+
+        wrap.append(top, grid, barWrap);
+        container.appendChild(wrap);
+
+        return () => {
+          const isTx = !!state.tx;
+          rigLbl.textContent = state.rigModel || "TRANSCEIVER BUS";
+          txPill.textContent = isTx ? "● TRANSMIT" : "● RECEIVE";
+          txPill.style.background = isTx ? "#7f1d1d" : "#064e3b";
+          txPill.style.color = isTx ? "#fca5a5" : "#6ee7b7";
+          txPill.style.border = isTx ? "1px solid #ef4444" : "1px solid #10b981";
+
+          const cells = [
+            ["MODE", state.mode || "USB"],
+            ["STEP", `${state.stepHz || 100} Hz`],
+            ["USB AUDIO", state.usbAudioOk === false ? "CHECK DEV" : "READY (48k)"],
+            ["RIGCTLD", state.rigctldEnabled !== false ? ":4532 ON" : ":4532 OFF"],
+          ];
+          grid.innerHTML = cells.map(([k, v]) =>
+            `<div style="background:#111827;border:1px solid #1e293b;border-radius:4px;padding:5px 8px;display:flex;justify-content:space-between;"><span style="color:#64748b;">${k}</span><span style="color:#38bdf8;font-weight:700;">${v}</span></div>`
+          ).join("");
+
+          const pct = Math.round(Math.max(0, Math.min(1, (isTx ? state.meters?.power : state.meters?.s_meter) / 255)) * 100);
+          barLbl.innerHTML = `<span>${isTx ? "TX OUTPUT ENVELOPE" : "RX SIGNAL ENVELOPE"}</span><span>${pct}%</span>`;
+          barFill.style.width = `${pct}%`;
+        };
+      },
+    };
+
+    const wfListeners = new Set();
+    window.onRackWaterfallFrame = (kind, bins) => wfListeners.forEach((fn) => fn(kind, bins));
+
+    catalog.waterfall_scope = {
+      title: "Spectrum & Waterfall Scope",
+      desc: "Live scrolling Waterfall + Spectrum trace (selectable RF Panadapter or Audio Passband)",
+      zone: "upper",
+      group: "informative",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:100%;height:100%;min-height:178px;background:#05080f;border:1px solid #334155;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;";
+
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;font:700 10px monospace;color:#94a3b8;";
+        const title = document.createElement("span");
+        const srcSel = document.createElement("select");
+        srcSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [["rf", "Source: RF Panadapter"], ["audio", "Source: Audio Waterfall"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; srcSel.appendChild(o);
+        });
+        srcSel.onclick = (e) => e.stopPropagation();
+        srcSel.onchange = () => setWidgetOpt("waterfall_scope", "source", srcSel.value);
+        hdr.append(title, srcSel);
+
+        const specCvs = document.createElement("canvas");
+        specCvs.width = 480; specCvs.height = 46;
+        specCvs.style.cssText = "width:100%;height:46px;background:#020617;border-radius:3px 3px 0 0;display:block;";
+
+        const wfCvs = document.createElement("canvas");
+        wfCvs.width = 480; wfCvs.height = 104;
+        wfCvs.style.cssText = "width:100%;height:104px;background:#020617;border-radius:0 0 3px 3px;display:block;";
+        const wfCtx = wfCvs.getContext("2d");
+
+        wrap.append(hdr, specCvs, wfCvs);
+        container.appendChild(wrap);
+
+        const drawFrame = (bins) => {
+          if (!bins || !bins.length) return;
+          const W = specCvs.width, sH = specCvs.height, wH = wfCvs.height;
+          const sCtx = specCvs.getContext("2d");
+          sCtx.fillStyle = "#020617";
+          sCtx.fillRect(0, 0, W, sH);
+          sCtx.strokeStyle = "#38bdf8";
+          sCtx.lineWidth = 1.4;
+          sCtx.beginPath();
+
+          wfCtx.drawImage(wfCvs, 0, 0, W, wH - 1, 0, 1, W, wH - 1);
+          const rowImg = wfCtx.createImageData(W, 1);
+
+          for (let x = 0; x < W; x++) {
+            const idx = Math.min(bins.length - 1, Math.floor((x / W) * bins.length));
+            const norm = Math.max(0, Math.min(1, (bins[idx] + 125) / 85));
+            const y = sH - 2 - norm * (sH - 6);
+            if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+
+            const p = x * 4;
+            rowImg.data[p]     = norm > 0.65 ? Math.round((norm - 0.65) * 728) : 0;
+            rowImg.data[p + 1] = norm > 0.25 ? Math.round(Math.min(1, (norm - 0.25) * 1.4) * 235) : Math.round(norm * 140);
+            rowImg.data[p + 2] = Math.round((1 - norm * 0.65) * 220);
+            rowImg.data[p + 3] = 255;
+          }
+          sCtx.stroke();
+          wfCtx.putImageData(rowImg, 0, 0);
+        };
+
+        const listener = (kind, bins) => {
+          const want = getWidgetOpt("waterfall_scope", "source", "rf");
+          if (kind === want) drawFrame(bins);
+        };
+        wfListeners.add(listener);
+
+        return () => {
+          if (!document.body.contains(wrap)) { wfListeners.delete(listener); return; }
+          const want = getWidgetOpt("waterfall_scope", "source", "rf");
+          srcSel.style.display = state.editMode ? "inline-block" : "none";
+          srcSel.value = want;
+          title.textContent = want === "audio" ? "AUDIO PASSBAND WATERFALL" : "RF SPECTRUM & WATERFALL";
+          const cached = want === "audio" ? state.lastAudFft : state.lastRfFft;
+          if (cached) drawFrame(cached);
+        };
+      },
+    };
   };
 })();

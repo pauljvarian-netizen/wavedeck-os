@@ -37,7 +37,7 @@
       finish: "dark-rack",
       builtin: true,
       layout: {
-        upperMain: ["band_mode_pad"],
+        upperMain: ["rig_status_panel"],
         upperStack: ["vfo_7segment", "meter_cluster"],
         apron: [
           "main_flywheel",

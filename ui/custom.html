@@ -442,7 +442,18 @@
         ws.send(JSON.stringify({ cmd: "GET_SETUP" }));
       };
       ws.onmessage = (evt) => {
-        if (evt.data instanceof ArrayBuffer) return;
+        if (evt.data instanceof ArrayBuffer) {
+          const view = new DataView(evt.data);
+          const magic = view.getUint32(0, true);
+          if (magic === 0x41554430) {
+            state.lastAudFft = new Float32Array(evt.data, 8);
+            if (window.onRackWaterfallFrame) window.onRackWaterfallFrame("audio", state.lastAudFft);
+          } else if (magic !== 0x50434D30) {
+            state.lastRfFft = new Float32Array(evt.data, 12);
+            if (window.onRackWaterfallFrame) window.onRackWaterfallFrame("rf", state.lastRfFft);
+          }
+          return;
+        }
         try {
           const msg = JSON.parse(evt.data);
           if (msg.event === "bus.shutdown") {
@@ -1749,23 +1760,35 @@
     document.getElementById("btnRemoveSlot").style.display =
       canReorder && layout.apron.length > 1 ? "inline-flex" : "none";
 
+    const inferGroup = (id, mod) => {
+      if (mod.group) return mod.group;
+      if (["slide_rule", "nixie_vfo", "amber_meter", "vfo_7segment", "meter_cluster", "rig_status_panel"].includes(id)) return "informative";
+      if (["band_mode_pad", "modern_dsp_keys"].includes(id) || id.startsWith("toggle_")) return "commands";
+      return "controls";
+    };
+    const groups = [
+      ["informative", "📊 READOUTS & STATUS (INFORMATIVE)"],
+      ["controls", "🎛️ CONTINUOUS CONTROLS (KNOBS & SLIDERS)"],
+      ["commands", "🔘 COMMAND KEYS (BUTTONS & TOGGLES)"],
+    ];
     moduleChoices.innerHTML = "";
-    Object.entries(WIDGET_CATALOG).forEach(([id, mod]) => {
-      const compatible = zone === "apron"
-        ? mod.zone === "apron"
-        : mod.zone !== "apron";
-      if (!compatible) return;
-
-      const btn = document.createElement("button");
-      btn.className = "module-choice";
-      btn.innerHTML = `<strong>${mod.title}</strong><span>${mod.desc}</span>`;
-      btn.onclick = () => {
-        layout[zone][index] = id;
-        saveLayout();
-        closeSwapModal();
-        buildFaceplate();
-      };
-      moduleChoices.appendChild(btn);
+    groups.forEach(([gKey, gTitle]) => {
+      const items = Object.entries(WIDGET_CATALOG).filter(([id, mod]) => {
+        const okZone = zone === "apron" ? mod.zone === "apron" : mod.zone !== "apron";
+        return okZone && inferGroup(id, mod) === gKey;
+      });
+      if (!items.length) return;
+      const hdr = document.createElement("div");
+      hdr.style.cssText = "grid-column:1/-1;font:700 10px sans-serif;color:#fbbf24;letter-spacing:0.6px;margin-top:4px;border-bottom:1px solid #334155;padding-bottom:3px;";
+      hdr.textContent = gTitle;
+      moduleChoices.appendChild(hdr);
+      items.forEach(([id, mod]) => {
+        const btn = document.createElement("button");
+        btn.className = "module-choice";
+        btn.innerHTML = `<strong>${mod.title}</strong><span>${mod.desc}</span>`;
+        btn.onclick = () => { layout[zone][index] = id; saveLayout(); closeSwapModal(); buildFaceplate(); };
+        moduleChoices.appendChild(btn);
+      });
     });
 
     swapModal.classList.add("open");
