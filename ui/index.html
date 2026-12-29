@@ -138,6 +138,17 @@
     <div class="row">
       <div><strong id="rig-model">Connecting to WaveDeck OS...</strong></div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <div id="faceplate-menu-wrap" style="position:relative; display:inline-block;">
+          <button type="button" id="faceplates-btn" onclick="toggleFaceplateMenu(event)" title="Switch to a Designed Faceplate or Custom Rack">Faceplates ▼</button>
+          <div id="faceplate-dropdown" style="display:none; position:absolute; top:calc(100% + 5px); left:0; min-width:230px; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px; z-index:999; box-shadow:0 12px 28px rgba(0,0,0,0.65);">
+            <div style="font-size:10px; font-weight:700; color:var(--muted); padding:4px 8px; text-transform:uppercase; letter-spacing:0.5px;">Built-In Designs</div>
+            <a href="custom.html?preset=ol_geezer" style="display:block; padding:6px 8px; border-radius:5px; color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">★ Ol' Geezer's Radio</a>
+            <a href="custom.html?preset=modern_contest" style="display:block; padding:6px 8px; border-radius:5px; color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">⚡ Modern Contest Rack</a>
+            <div id="user-faceplates-list"></div>
+            <div style="border-top:1px solid var(--border); margin:5px 0;"></div>
+            <a href="custom.html?mode=edit" style="display:block; padding:6px 8px; border-radius:5px; color:var(--accent); text-decoration:none; font-size:12px; font-weight:700;">+ Custom UI / Build Rack</a>
+          </div>
+        </div>
         <select id="theme-select" onchange="applyTheme(this.value)" title="Select Cockpit Theme">
           <option value="default">Theme: Modern Slate</option>
           <option value="amber">Theme: Amber CRT</option>
@@ -147,10 +158,10 @@
           <option value="daylight">Theme: Daylight Shack (Light)</option>
           <option value="paper">Theme: Field Logbook (Light)</option>
         </select>
-        <a href="custom.html" style="text-decoration:none;"><button type="button" title="Open Ol' Geezer's Radio & Custom Faceplate Builder">★ Ol' Geezer</button></a>
+        <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
+        <span style="width:1px; height:18px; background:var(--border); margin:0 2px;"></span>
         <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
         <button id="guide-btn" onclick="toggleGuideDrawer()" style="border-color:#388bfd; color:#58a6ff; font-weight:700;" title="In-Cockpit Quick-Start Guide, Hotkeys & Interactive Tour">? Guide</button>
-        <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
         <span id="tx-badge" class="badge">RX</span>
@@ -1738,5 +1749,49 @@ function saveSetupModal() {
   </div>
 </div>
 
+
+<script>
+function toggleFaceplateMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('faceplate-dropdown');
+  const isOpen = menu.style.display === 'block';
+  if (!isOpen) populateUserFaceplates();
+  menu.style.display = isOpen ? 'none' : 'block';
+}
+
+function populateUserFaceplates() {
+  const container = document.getElementById('user-faceplates-list');
+  if (!container) return;
+  container.innerHTML = '';
+  try {
+    const raw = localStorage.getItem('wavedeck_faceplate_presets');
+    const saved = raw ? JSON.parse(raw) : [];
+    const customList = Array.isArray(saved) ? saved.filter(p => !p.builtin) : [];
+    if (customList.length > 0) {
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'font-size:10px; font-weight:700; color:var(--muted); padding:6px 8px 4px; text-transform:uppercase; letter-spacing:0.5px; border-top:1px solid var(--border); margin-top:4px;';
+      hdr.textContent = 'My Saved Faceplates';
+      container.appendChild(hdr);
+      customList.forEach(p => {
+        const a = document.createElement('a');
+        a.href = `custom.html?preset=${encodeURIComponent(p.id)}`;
+        a.style.cssText = 'display:block; padding:6px 8px; border-radius:5px; color:var(--text); text-decoration:none; font-size:12px;';
+        a.textContent = `🎛️ ${p.name}`;
+        container.appendChild(a);
+      });
+    }
+  } catch (err) {
+    console.warn('Could not load saved faceplate presets:', err);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('faceplate-menu-wrap');
+  const menu = document.getElementById('faceplate-dropdown');
+  if (menu && wrap && !wrap.contains(e.target)) {
+    menu.style.display = 'none';
+  }
+});
+</script>
 </body>
 </html>

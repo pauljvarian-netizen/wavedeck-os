@@ -280,7 +280,16 @@
       .upper-slots { grid-template-columns: 1fr; }
       .apron-slots { justify-content: center; }
     }
+    body.finish-dark-rack {
+      --chassis-top-a: #1e293b;
+      --chassis-top-b: #0f172a;
+      --chassis-bot-a: #111827;
+      --chassis-bot-b: #090d16;
+      --bevel-light: #38bdf8;
+    }
   </style>
+  <script src="faceplate-presets.js"></script>
+  <script src="rack-widgets-extra.js"></script>
 </head>
 <body>
 
@@ -292,17 +301,17 @@
 
   <div class="upper-deck">
     <div class="top-bar">
-      <div class="btn-bar-group">
-        <a href="index.html" class="cockpit-btn">◀ Default Cockpit</a>
-        <button id="btnCustomize" class="cockpit-btn">
-          ⚙ Customize Faceplate
-        </button>
-        <button id="btnResetLayout" class="cockpit-btn" style="display:none;">
-          ↺ Reset Preset
-        </button>
+      <div class="btn-bar-group" style="flex-wrap:wrap;">
+        <a href="index.html" class="cockpit-btn">◀ Main Screen</a>
+        <select id="presetSelect" class="cockpit-btn" title="Switch Faceplate Preset"></select>
+        <button id="btnCustomize" class="cockpit-btn">⚙ Edit Rack</button>
+        <button id="btnSavePreset" class="cockpit-btn" style="display:none;">💾 Save</button>
+        <button id="btnSaveAsPreset" class="cockpit-btn" style="display:none;">＋ Save As</button>
+        <button id="btnResetLayout" class="cockpit-btn" style="display:none;">↺ Reset</button>
+        <button id="btnDeletePreset" class="cockpit-btn" style="display:none;border-color:#ef4444;color:#fca5a5;">🗑 Delete</button>
       </div>
 
-      <div class="radio-badge">★ &nbsp;OL' GEEZER'S RADIO&nbsp; ★</div>
+      <div id="radioBadge" class="radio-badge">★ &nbsp;OL' GEEZER'S RADIO&nbsp; ★</div>
 
       <div class="btn-bar-group">
         <button id="btnRigctld" class="cockpit-btn" title="Configure External App TCP Bridge (WSJT-X, FLDigi, Loggers on 127.0.0.1:4532)">
@@ -1551,41 +1560,64 @@
     };
   }
 
-  const STORAGE_KEY = "wavedeck_custom_faceplate_v1";
-  const DEFAULT_LAYOUT = {
-    upperMain: ["slide_rule"],
-    upperStack: ["nixie_vfo", "amber_meter"],
-    apron: [
-      "band_rotary",
-      "mode_rotary",
-      "main_flywheel",
-      "tuning_step",
-      "toggle_nb",
-      "toggle_nr",
-      "toggle_atu",
-      "if_shift",
-      "notch_knob",
-      "dial_dimmer",
-      "meter_select",
-    ],
-  };
-
-  function loadLayout() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && saved.upperMain && saved.upperStack && saved.apron) {
-        return saved;
-      }
-    } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
-  }
-
-  let layout = loadLayout();
+  const PAPI = window.WaveDeckPresets;
+  let activePreset = PAPI.getPresetById(PAPI.getInitialPresetId());
+  let layout = PAPI.clone(activePreset.layout);
   let activeRenderers = new Array();
   let modalTarget = null;
 
+  function getWidgetOpt(wId, key, fallback) {
+    return activePreset.widgetOpts?.[wId]?.[key] ?? fallback;
+  }
+  function setWidgetOpt(wId, key, val) {
+    if (!activePreset.widgetOpts) activePreset.widgetOpts = {};
+    if (!activePreset.widgetOpts[wId]) activePreset.widgetOpts[wId] = {};
+    activePreset.widgetOpts[wId][key] = val;
+    saveLayout();
+    buildFaceplate();
+  }
+
+  if (window.registerExtraRackWidgets) {
+    window.registerExtraRackWidgets(WIDGET_CATALOG, {
+      state, setFrequency, setMode, rigAction, setupHiDpiCanvas,
+      drawVintageKnob, bindRotaryInteraction, getWidgetOpt, setWidgetOpt,
+      renderAll: () => renderAll(),
+    });
+  }
+
+  function applyPresetChrome() {
+    document.body.classList.toggle("finish-dark-rack", activePreset.finish === "dark-rack");
+    const badge = document.getElementById("radioBadge");
+    if (badge) badge.textContent = activePreset.badge || `🎛️  ${activePreset.name.toUpperCase()}  🎛️`;
+    const sel = document.getElementById("presetSelect");
+    if (sel) {
+      sel.innerHTML = "";
+      PAPI.getAllPresets().forEach((pr) => {
+        const o = document.createElement("option");
+        o.value = pr.id;
+        o.textContent = pr.builtin ? `★ ${pr.name}` : `🎛️ ${pr.name}`;
+        sel.appendChild(o);
+      });
+      sel.value = activePreset.id;
+    }
+    const ed = state.editMode;
+    document.getElementById("btnSavePreset").style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
+    document.getElementById("btnSaveAsPreset").style.display = ed ? "inline-flex" : "none";
+    document.getElementById("btnResetLayout").style.display = ed && activePreset.builtin ? "inline-flex" : "none";
+    document.getElementById("btnDeletePreset").style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
+  }
+
+  function selectPreset(id) {
+    activePreset = PAPI.getPresetById(id);
+    PAPI.setActivePresetId(activePreset.id);
+    layout = PAPI.clone(activePreset.layout);
+    applyPresetChrome();
+    buildFaceplate();
+  }
+
   function saveLayout() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+    activePreset.layout = PAPI.clone(layout);
+    if (!activePreset.builtin) PAPI.saveCustomPreset(activePreset);
   }
 
   function renderAll() {
@@ -1649,22 +1681,58 @@
   const swapModal = document.getElementById("swapModal");
   const moduleChoices = document.getElementById("moduleChoices");
 
-  btnCustomize.addEventListener("click", () => {
-    state.editMode = !state.editMode;
+  function setEditMode(on) {
+    state.editMode = !!on;
     document.body.classList.toggle("edit-mode", state.editMode);
     btnCustomize.classList.toggle("active", state.editMode);
-    btnCustomize.textContent = state.editMode
-      ? "✓ Done Customizing"
-      : "⚙ Customize Faceplate";
-    btnResetLayout.style.display = state.editMode ? "inline-flex" : "none";
+    btnCustomize.textContent = state.editMode ? "✓ Done Editing" : "⚙ Edit Rack";
+    applyPresetChrome();
+    buildFaceplate();
+  }
+
+  btnCustomize.addEventListener("click", () => setEditMode(!state.editMode));
+  document.getElementById("presetSelect").onchange = (e) => selectPreset(e.target.value);
+
+  document.getElementById("btnSavePreset").onclick = () => {
+    if (!activePreset.builtin) {
+      saveLayout();
+      applyPresetChrome();
+    }
+  };
+
+  document.getElementById("btnSaveAsPreset").onclick = () => {
+    const name = prompt("Name your custom faceplate:", activePreset.builtin ? `${activePreset.name} Custom` : activePreset.name);
+    if (!name || !name.trim()) return;
+    const id = "user_" + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString(36);
+    activePreset = PAPI.saveCustomPreset({
+      id,
+      name: name.trim(),
+      badge: `🎛️  ${name.trim().toUpperCase()}  🎛️`,
+      finish: activePreset.finish || "dark-rack",
+      layout: PAPI.clone(layout),
+      widgetOpts: PAPI.clone(activePreset.widgetOpts || {}),
+    });
+    applyPresetChrome();
+  };
+
+  btnResetLayout.addEventListener("click", () => {
+    activePreset = PAPI.getPresetById(activePreset.id);
+    layout = PAPI.clone(activePreset.layout);
+    applyPresetChrome();
     buildFaceplate();
   });
 
-  btnResetLayout.addEventListener("click", () => {
-    layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
-    saveLayout();
-    buildFaceplate();
-  });
+  document.getElementById("btnDeletePreset").onclick = () => {
+    if (activePreset.builtin) return;
+    if (!confirm(`Delete custom faceplate "${activePreset.name}"?`)) return;
+    PAPI.deleteCustomPreset(activePreset.id);
+    selectPreset("ol_geezer");
+  };
+
+  applyPresetChrome();
+  if (new URLSearchParams(window.location.search).get("mode") === "edit") {
+    setEditMode(true);
+  }
 
   function openSwapModal(zone, index) {
     modalTarget = { zone, index };

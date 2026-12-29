@@ -1,0 +1,371 @@
+(function () {
+  "use strict";
+
+  const LED_PALETTES = {
+    amber: { on: "#ffb020", off: "#2b1d07", glow: "rgba(255, 176, 32, 0.65)", bg: "#120c05" },
+    red:   { on: "#ff3b30", off: "#2a0908", glow: "rgba(255, 59, 48, 0.65)",  bg: "#120505" },
+    green: { on: "#22ff66", off: "#082912", glow: "rgba(34, 255, 102, 0.6)",  bg: "#051209" },
+    blue:  { on: "#38bdf8", off: "#0a2233", glow: "rgba(56, 189, 248, 0.65)", bg: "#06101a" },
+  };
+
+  const METRIC_META = {
+    s_meter: {
+      label: "S-METER",
+      getNorm: (s) => Math.max(0, Math.min(1, (s.meters?.s_meter || 0) / 255)),
+      format: (s) => {
+        const raw = s.meters?.s_meter || 0;
+        if (raw <= 135) return `S${Math.max(1, Math.min(9, Math.round((raw / 135) * 9)))}`;
+        return `S9+${Math.min(60, Math.round(((raw - 135) / 120) * 60))}dB`;
+      },
+    },
+    power: {
+      label: "RF PWR",
+      getNorm: (s) => Math.max(0, Math.min(1, (s.meters?.power || 0) / 255)),
+      format: (s) => `${Math.round(((s.meters?.power || 0) / 255) * 100)} W`,
+    },
+    swr: {
+      label: "SWR",
+      getNorm: (s) => Math.max(0, Math.min(1, (s.meters?.swr || 0) / 255)),
+      format: (s) => `${(1.0 + ((s.meters?.swr || 0) / 255) * 3.0).toFixed(1)} : 1`,
+    },
+    alc: {
+      label: "ALC",
+      getNorm: (s) => Math.max(0, Math.min(1, (s.meters?.alc || 0) / 255)),
+      format: (s) => `${Math.round(((s.meters?.alc || 0) / 255) * 100)}%`,
+    },
+  };
+
+  window.registerExtraRackWidgets = function (catalog, ctxApi) {
+    const { state, setFrequency, setMode, rigAction, setupHiDpiCanvas, drawVintageKnob, bindRotaryInteraction, getWidgetOpt, setWidgetOpt } = ctxApi;
+
+    catalog.vfo_7segment = {
+      title: "7-Segment LED VFO",
+      desc: "Amber, Red, Green, or Blue LED VFO with digit wheel stepping & double-click entry",
+      zone: "upper",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:100%;height:100%;min-height:84px;border-radius:6px;border:1px solid #334155;padding:7px 12px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;";
+        const topRow = document.createElement("div");
+        topRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:0.6px;";
+        const lbl = document.createElement("span");
+        lbl.style.fontWeight = "700";
+        lbl.textContent = "VFO-A • 7-SEG LED";
+
+        const colorSel = document.createElement("select");
+        colorSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [["amber", "LED: Amber"], ["red", "LED: Red"], ["green", "LED: Green"], ["blue", "LED: Ice Blue"]].forEach(([v, t]) => {
+          const o = document.createElement("option");
+          o.value = v; o.textContent = t; colorSel.appendChild(o);
+        });
+        colorSel.onclick = (e) => e.stopPropagation();
+        colorSel.onchange = () => setWidgetOpt("vfo_7segment", "color", colorSel.value);
+        topRow.append(lbl, colorSel);
+
+        const digitsRow = document.createElement("div");
+        digitsRow.style.cssText = "display:flex;align-items:baseline;justify-content:center;gap:2px;font-family:'Courier New',ui-monospace,monospace;font-size:33px;font-weight:800;letter-spacing:2px;cursor:ns-resize;";
+        digitsRow.ondblclick = (e) => {
+          if (state.editMode) return;
+          e.stopPropagation();
+          const mhz = parseFloat(prompt("Enter VFO-A Frequency in MHz:", (state.freqHz / 1e6).toFixed(6)) || "");
+          if (!Number.isNaN(mhz) && mhz > 0.1 && mhz < 60) setFrequency(mhz * 1e6);
+        };
+        wrap.append(topRow, digitsRow);
+        container.appendChild(wrap);
+
+        const mults = new Array(10000000, 1000000, 100000, 10000, 1000, 100, 10, 1);
+        return () => {
+          const colorKey = getWidgetOpt("vfo_7segment", "color", "blue");
+          const pal = LED_PALETTES[colorKey] || LED_PALETTES.blue;
+          colorSel.style.display = state.editMode ? "inline-block" : "none";
+          colorSel.value = colorKey;
+          wrap.style.background = pal.bg;
+          wrap.style.borderColor = pal.off;
+          lbl.style.color = pal.on;
+
+          const padded = String(Math.round(state.freqHz)).padStart(8, "0");
+          digitsRow.innerHTML = "";
+          padded.split("").forEach((ch, idx) => {
+            if (idx === 2 || idx === 5) {
+              const dot = document.createElement("span");
+              dot.textContent = ".";
+              dot.style.cssText = `color:${pal.on};text-shadow:0 0 8px ${pal.glow};`;
+              digitsRow.appendChild(dot);
+            }
+            const span = document.createElement("span");
+            span.textContent = ch;
+            span.style.cssText = `color:${pal.on};text-shadow:0 0 10px ${pal.glow};padding:0 2px;`;
+            span.onwheel = (ev) => {
+              if (state.editMode) return;
+              ev.preventDefault(); ev.stopPropagation();
+              setFrequency(state.freqHz + (ev.deltaY < 0 ? 1 : -1) * mults[idx]);
+            };
+            digitsRow.appendChild(span);
+          });
+        };
+      },
+    };
+
+    catalog.meter_cluster = {
+      title: "Multi-Channel Telemetry (1–4)",
+      desc: "1 to 4 channels (S-Meter, Power, SWR, ALC) as Digital Data Lines or LED Bargraphs",
+      zone: "upper",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:100%;height:100%;min-height:94px;background:#0b111c;border:1px solid #334155;border-radius:6px;padding:7px 10px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;";
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#94a3b8;";
+        hdr.innerHTML = `<span style="font-weight:700;">TELEMETRY</span>`;
+
+        const ctrls = document.createElement("div");
+        ctrls.style.cssText = "display:flex;gap:4px;";
+        ctrls.onclick = (e) => e.stopPropagation();
+
+        const styleSel = document.createElement("select");
+        styleSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [["digital_lines", "Data Lines"], ["led_bar", "LED Bars"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; styleSel.appendChild(o);
+        });
+
+        const countSel = document.createElement("select");
+        countSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [1, 2, 3, 4].forEach((n) => {
+          const o = document.createElement("option"); o.value = String(n); o.textContent = `${n} Ch`; countSel.appendChild(o);
+        });
+
+        styleSel.onchange = () => setWidgetOpt("meter_cluster", "style", styleSel.value);
+        countSel.onchange = () => setWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"].slice(0, Number(countSel.value)));
+        ctrls.append(styleSel, countSel);
+        hdr.appendChild(ctrls);
+
+        const body = document.createElement("div");
+        body.style.cssText = "display:grid;gap:5px;margin-top:4px;";
+        wrap.append(hdr, body);
+        container.appendChild(wrap);
+
+        return () => {
+          const style = getWidgetOpt("meter_cluster", "style", "digital_lines");
+          const metrics = getWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"]);
+          ctrls.style.display = state.editMode ? "flex" : "none";
+          styleSel.value = style;
+          countSel.value = String(metrics.length);
+          body.style.gridTemplateColumns = metrics.length >= 3 ? "1fr 1fr" : "1fr";
+          body.innerHTML = "";
+          metrics.forEach((key) => {
+            const meta = METRIC_META[key] || METRIC_META.s_meter;
+            const pct = Math.round(meta.getNorm(state) * 100);
+            const row = document.createElement("div");
+            row.style.cssText = "background:#111827;border:1px solid #1e293b;border-radius:4px;padding:4px 7px;";
+            row.innerHTML = `<div style="display:flex;justify-content:space-between;font:11px monospace;"><span style="color:#94a3b8;font-weight:700;">${meta.label}</span><span style="color:#38bdf8;font-weight:800;">${meta.format(state)}</span></div>`;
+            if (style === "led_bar") {
+              const barColor = pct > 80 ? "#ef4444" : pct > 55 ? "#f59e0b" : "#22c55e";
+              row.innerHTML += `<div style="height:5px;background:#020617;border-radius:3px;margin-top:3px;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${barColor};"></div></div>`;
+            }
+            body.appendChild(row);
+          });
+        };
+      },
+    };
+
+    catalog.band_mode_pad = {
+      title: "Band & Mode Pushbutton Pad",
+      desc: "Direct HF Band (80m–10m) and Mode (LSB, USB, CW-U, DATA-U) quick-select keys",
+      zone: "upper",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:100%;height:100%;min-height:178px;background:#0b111c;border:1px solid #334155;border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;box-sizing:border-box;";
+        const bands = [["80M", 3573000], ["40M", 7074000], ["30M", 10136000], ["20M", 14074000], ["17M", 18100000], ["15M", 21074000], ["12M", 24915000], ["10M", 28074000]];
+        const modes = ["LSB", "USB", "CW-U", "DATA-U", "AM", "FM"];
+
+        const bandGrid = document.createElement("div");
+        bandGrid.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:6px;";
+        bands.forEach(([lbl, hz]) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cockpit-btn";
+          b.style.cssText = "justify-content:center;padding:8px 4px;font-size:12px;";
+          b.textContent = lbl;
+          b.onclick = (e) => { if (!state.editMode) { e.stopPropagation(); setFrequency(hz); } };
+          bandGrid.appendChild(b);
+        });
+
+        const modeRow = document.createElement("div");
+        modeRow.style.cssText = "display:grid;grid-template-columns:repeat(6,1fr);gap:5px;";
+        modes.forEach((m) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cockpit-btn";
+          b.style.cssText = "justify-content:center;padding:6px 2px;font-size:11px;";
+          b.textContent = m; b.dataset.mode = m;
+          b.onclick = (e) => { if (!state.editMode) { e.stopPropagation(); setMode(m); } };
+          modeRow.appendChild(b);
+        });
+
+        wrap.append(bandGrid, modeRow);
+        container.appendChild(wrap);
+        return () => modeRow.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.mode));
+      },
+    };
+
+    catalog.dual_knob = {
+      title: "Dual-Concentric RF/AF Gain",
+      desc: "Outer ring sets RF Gain, inner cap sets AF Volume",
+      zone: "apron",
+      create(container) {
+        if (state.rfGain === undefined) state.rfGain = 85;
+        if (state.afGain === undefined) state.afGain = 55;
+        const canvas = document.createElement("canvas");
+        container.appendChild(canvas);
+
+        let activeRing = "af";
+        let emitTimer = null;
+        const queueEmit = () => {
+          clearTimeout(emitTimer);
+          emitTimer = setTimeout(() => {
+            rigAction("set_rf_gain", { val: state.rfGain });
+            rigAction("set_af_gain", { val: state.afGain });
+          }, 90);
+        };
+
+        canvas.addEventListener("pointerdown", (e) => {
+          const r = canvas.getBoundingClientRect();
+          const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height * 0.56));
+          activeRing = dist > 19 ? "rf" : "af";
+        });
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) {
+            if (activeRing === "rf") state.rfGain = Math.max(0, Math.min(100, state.rfGain + dir * 4));
+            else state.afGain = Math.max(0, Math.min(100, state.afGain + dir * 4));
+            queueEmit(); ctxApi.renderAll();
+          },
+          onDragDelta(dy) {
+            const d = Math.round(-dy * 0.6);
+            if (!d) return;
+            if (activeRing === "rf") state.rfGain = Math.max(0, Math.min(100, state.rfGain + d));
+            else state.afGain = Math.max(0, Math.min(100, state.afGain + d));
+            queueEmit(); ctxApi.renderAll();
+          },
+        });
+
+        return () => {
+          const w = 96, h = 98;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2, cy = h * 0.56;
+          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("RF / AF GAIN", cx, 11);
+          ctx.fillStyle = "#94a3b8"; ctx.font = "8px monospace";
+          ctx.fillText(`RF:${state.rfGain}% AF:${state.afGain}%`, cx, 21);
+          drawVintageKnob(ctx, cx, cy, 31, -135 + (state.rfGain / 100) * 270, true);
+          drawVintageKnob(ctx, cx, cy, 18, -135 + (state.afGain / 100) * 270, true);
+        };
+      },
+    };
+
+    catalog.rf_power = {
+      title: "RF Power Control",
+      desc: "Transmit RF Power (5W–100W) as Rotary Knob or Calibrated Slider",
+      zone: "apron",
+      create(container) {
+        if (state.rfPower === undefined) state.rfPower = 50;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:92px;height:98px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 2px;box-sizing:border-box;";
+
+        const modeSel = document.createElement("select");
+        modeSel.style.cssText = "font-size:9px;padding:0 2px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:3px;";
+        [["knob", "Knob"], ["slider", "Slider"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; modeSel.appendChild(o);
+        });
+        modeSel.onclick = (e) => e.stopPropagation();
+        modeSel.onchange = () => setWidgetOpt("rf_power", "controlStyle", modeSel.value);
+
+        const canvas = document.createElement("canvas");
+        const sWrap = document.createElement("div");
+        sWrap.style.cssText = "display:none;flex-direction:column;align-items:center;gap:4px;width:100%;margin:auto 0;";
+        const sLbl = document.createElement("div");
+        sLbl.style.cssText = "font:bold 10px monospace;color:#fbbf24;";
+        const slider = document.createElement("input");
+        slider.type = "range"; slider.min = "5"; slider.max = "100"; slider.step = "1"; slider.style.width = "82px";
+
+        let pwrTimer = null;
+        const setPower = (w) => {
+          state.rfPower = Math.max(5, Math.min(100, Math.round(w)));
+          clearTimeout(pwrTimer);
+          pwrTimer = setTimeout(() => rigAction("set_rf_power", { watts: state.rfPower }), 90);
+          ctxApi.renderAll();
+        };
+        slider.oninput = (e) => { e.stopPropagation(); setPower(Number(slider.value)); };
+        sWrap.append(sLbl, slider);
+        wrap.append(modeSel, canvas, sWrap);
+        container.appendChild(wrap);
+
+        bindRotaryInteraction(canvas, {
+          onStep(dir) { setPower(state.rfPower + dir * 5); },
+          onDragDelta(dy) { const d = Math.round(-dy * 0.6); if (d) setPower(state.rfPower + d); },
+        });
+
+        return () => {
+          const st = getWidgetOpt("rf_power", "controlStyle", "knob");
+          modeSel.style.display = state.editMode ? "block" : "none";
+          modeSel.value = st;
+          if (st === "slider") {
+            canvas.style.display = "none"; sWrap.style.display = "flex";
+            sLbl.textContent = `PWR: ${state.rfPower}W`; slider.value = String(state.rfPower);
+            return;
+          }
+          sWrap.style.display = "none"; canvas.style.display = "block";
+          const w = 88, h = state.editMode ? 78 : 94;
+          const ctx = setupHiDpiCanvas(canvas, w, h);
+          const cx = w / 2, cy = h * 0.6;
+          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("RF POWER", cx, 10);
+          ctx.fillStyle = "#fbbf24"; ctx.font = "bold 9px monospace";
+          ctx.fillText(`${state.rfPower} W`, cx, 20);
+          drawVintageKnob(ctx, cx, cy, 25, -135 + ((state.rfPower - 5) / 95) * 270, true);
+        };
+      },
+    };
+
+    catalog.modern_dsp_keys = {
+      title: "Modern DSP & ATU Keys",
+      desc: "Illuminated modern pushbuttons for NB, DNR, ATU Tune, A↔B, and A=B",
+      zone: "apron",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:6px;background:#0b111c;border:1px solid #334155;border-radius:6px;height:98px;align-items:center;box-sizing:border-box;";
+        const btns = [
+          ["NB", () => !!state.nb, () => { state.nb = !state.nb; rigAction("set_nb", { val: state.nb ? 1 : 0 }); ctxApi.renderAll(); }],
+          ["DNR", () => !!state.nr, () => { state.nr = !state.nr; rigAction("set_nr", { val: state.nr ? 1 : 0 }); ctxApi.renderAll(); }],
+          ["ATU", () => !!state.atuActive, () => { state.atuActive = true; rigAction("atu_tune"); ctxApi.renderAll(); setTimeout(() => { state.atuActive = false; ctxApi.renderAll(); }, 1800); }],
+          ["A↔B", () => false, () => rigAction("vfo_swap")],
+          ["A=B", () => false, () => rigAction("vfo_a_to_b")],
+        ];
+        const els = btns.map(([lbl, isOn, fn]) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cockpit-btn";
+          b.style.cssText = "justify-content:center;padding:6px 4px;font-size:10px;font-weight:700;";
+          b.textContent = lbl;
+          b.onclick = (e) => { if (!state.editMode) { e.stopPropagation(); fn(); } };
+          wrap.appendChild(b);
+          return { b, isOn };
+        });
+        container.appendChild(wrap);
+        return () => els.forEach(({ b, isOn }) => b.classList.toggle("active", isOn()));
+      },
+    };
+
+    function makeBlankSlot(zone, minH, minW) {
+      return {
+        title: "Open / Blank Bay",
+        desc: "Empty rack filler plate — click in Edit mode to snap in any module",
+        zone,
+        create(container) {
+          const box = document.createElement("div");
+          box.style.cssText = `width:100%;min-width:${minW}px;height:100%;min-height:${minH}px;background:rgba(15,23,42,0.55);border:1px dashed #475569;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font:600 11px sans-serif;letter-spacing:0.6px;box-sizing:border-box;`;
+          box.textContent = "+ OPEN RACK BAY";
+          container.appendChild(box);
+          return () => { box.textContent = state.editMode ? "+ CLICK TO CHOOSE MODULE" : "BLANK RACK PANEL"; };
+        },
+      };
+    }
+    catalog.blank_upper = makeBlankSlot("upper", 88, 220);
+    catalog.blank_apron = makeBlankSlot("apron", 98, 92);
+  };
+})();
