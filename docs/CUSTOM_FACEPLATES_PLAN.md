@@ -18,3 +18,4 @@
   - [ ] Add a **Chassis Finish selector** (`Dark Rack`, `Brushed Steel`, `Vintage Bakelite`) in `Edit Rack` mode for user-saved presets.
   - [ ] Add a **Custom Station Macro & App Launcher Bank** (`macro_bank`) under **Command Keys** so operators can program custom CAT macros or launch companion shack apps.
   - [ ] End-to-end live verification against `core/wavedeckd.py --sim` and merge `feat/modular-faceplates` into `main` / push to `zima`.
+  - [ ] **Overhaul `Modern Contest Rack` Preset:** Make it a true contest/DX layout—live **RF Panadapter Waterfall** in `upperMain` (spotting pileups), high-contrast **7-Segment LED VFO** + **TX/SWR/Power Telemetry** in `upperStack`, and fast **Band-Hop / Split / VFO A↔B / Contest Macro Keys** on the apron.
