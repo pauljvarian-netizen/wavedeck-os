@@ -282,31 +282,58 @@
     };
 
     catalog.dual_knob = {
-      title: "Dual-Concentric RF/AF Gain",
-      desc: "Outer ring sets RF Gain, inner cap sets AF Volume",
+      title: "RF / AF Gain Control",
+      desc: "RF Gain & AF Volume (0–100% scaled to 0–255 CAT) as Sliders or Dual Knob",
       zone: "apron",
       create(container) {
         if (state.rfGain === undefined) state.rfGain = 85;
-        if (state.afGain === undefined) state.afGain = 55;
-        const canvas = document.createElement("canvas");
-        container.appendChild(canvas);
+        if (state.afGain === undefined) state.afGain = 45;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "width:118px;height:98px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 4px;box-sizing:border-box;";
+        const modeSel = document.createElement("select");
+        modeSel.style.cssText = "font-size:9px;padding:0 2px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:3px;";
+        [["slider", "Sliders"], ["knob", "Knob"]].forEach(([v, t]) => {
+          const o = document.createElement("option"); o.value = v; o.textContent = t; modeSel.appendChild(o);
+        });
+        modeSel.onclick = (e) => e.stopPropagation();
+        modeSel.onchange = () => setWidgetOpt("dual_knob", "controlStyle", modeSel.value);
 
-        let activeRing = "af";
         let emitTimer = null;
         const queueEmit = () => {
           clearTimeout(emitTimer);
           emitTimer = setTimeout(() => {
-            rigAction("set_rf_gain", { val: state.rfGain });
-            rigAction("set_af_gain", { val: state.afGain });
-          }, 90);
+            rigAction("set_rf_gain", { val: Math.round((state.rfGain / 100) * 255) });
+            rigAction("set_af_gain", { val: Math.round((state.afGain / 100) * 255) });
+          }, 70);
         };
 
+        const sWrap = document.createElement("div");
+        sWrap.style.cssText = "display:none;flex-direction:column;gap:5px;width:100%;margin:auto 0;font:bold 9px monospace;";
+        const mkRow = (lbl, color, getV, setV) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;flex-direction:column;gap:1px;";
+          const top = document.createElement("div");
+          top.style.cssText = `display:flex;justify-content:space-between;color:${color};`;
+          const valEl = document.createElement("span");
+          top.innerHTML = `<span>${lbl}</span>`; top.appendChild(valEl);
+          const rng = document.createElement("input");
+          rng.type = "range"; rng.min = "0"; rng.max = "100"; rng.step = "1";
+          rng.style.cssText = `width:100%;accent-color:${color};cursor:pointer;margin:0;`;
+          rng.onpointerdown = (e) => e.stopPropagation();
+          rng.oninput = () => { setV(Number(rng.value)); valEl.textContent = getV() + "%"; queueEmit(); };
+          row.append(top, rng);
+          return { row, rng, valEl };
+        };
+        const afR = mkRow("AF VOL", "#38bdf8", () => state.afGain, (v) => { state.afGain = v; });
+        const rfR = mkRow("RF GAIN", "#4ade80", () => state.rfGain, (v) => { state.rfGain = v; });
+        sWrap.append(afR.row, rfR.row);
+
+        const canvas = document.createElement("canvas");
+        let activeRing = "af";
         canvas.addEventListener("pointerdown", (e) => {
           const r = canvas.getBoundingClientRect();
-          const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height * 0.56));
-          activeRing = dist > 19 ? "rf" : "af";
+          activeRing = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height * 0.52)) > 17 ? "rf" : "af";
         });
-
         bindRotaryInteraction(canvas, {
           onStep(dir) {
             if (activeRing === "rf") state.rfGain = Math.max(0, Math.min(100, state.rfGain + dir * 4));
@@ -314,7 +341,7 @@
             queueEmit(); ctxApi.renderAll();
           },
           onDragDelta(dy) {
-            const d = Math.round(-dy * 0.6);
+            const d = Math.round(-dy * 1.1);
             if (!d) return;
             if (activeRing === "rf") state.rfGain = Math.max(0, Math.min(100, state.rfGain + d));
             else state.afGain = Math.max(0, Math.min(100, state.afGain + d));
@@ -322,16 +349,25 @@
           },
         });
 
+        wrap.append(modeSel, sWrap, canvas);
+        container.appendChild(wrap);
         return () => {
-          const w = 96, h = 98;
+          const st = getWidgetOpt("dual_knob", "controlStyle", "slider");
+          modeSel.value = st;
+          sWrap.style.display = st === "slider" ? "flex" : "none";
+          canvas.style.display = st === "knob" ? "block" : "none";
+          if (st === "slider") {
+            afR.rng.value = String(state.afGain); afR.valEl.textContent = state.afGain + "%";
+            rfR.rng.value = String(state.rfGain); rfR.valEl.textContent = state.rfGain + "%";
+            return;
+          }
+          const w = 96, h = 76;
           const ctx = setupHiDpiCanvas(canvas, w, h);
           const cx = w / 2, cy = h * 0.56;
-          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText("RF / AF GAIN", cx, 11);
-          ctx.fillStyle = "#94a3b8"; ctx.font = "8px monospace";
-          ctx.fillText(`RF:${state.rfGain}% AF:${state.afGain}%`, cx, 21);
-          drawVintageKnob(ctx, cx, cy, 31, -135 + (state.rfGain / 100) * 270, true);
-          drawVintageKnob(ctx, cx, cy, 18, -135 + (state.afGain / 100) * 270, true);
+          ctx.fillStyle = "#94a3b8"; ctx.font = "8px monospace"; ctx.textAlign = "center";
+          ctx.fillText(`RF:${state.rfGain}% AF:${state.afGain}%`, cx, 9);
+          drawVintageKnob(ctx, cx, cy, 26, -135 + (state.rfGain / 100) * 270, true);
+          drawVintageKnob(ctx, cx, cy, 15, -135 + (state.afGain / 100) * 270, true);
         };
       },
     };

@@ -38,6 +38,7 @@
       widgetOpts: {
         waterfall_scope: { source: "rf", floorDb: -125 },
         rf_power: { controlStyle: "slider" },
+        dual_knob: { controlStyle: "slider" },
         plugin_bay_upperStack_0: { filter: "SPOTS" },
         macro_bank_upperStack_1: {
           buttons: [
