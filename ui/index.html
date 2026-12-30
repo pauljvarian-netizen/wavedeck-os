@@ -382,7 +382,8 @@
     <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:11px; color:var(--muted); margin:4px 0 6px; background:var(--sub); padding:5px 8px; border-radius:6px; border:1px solid var(--border);">
       <label style="display:flex; align-items:center; gap:5px;">Floor <input id="aud-floor-slider" type="range" min="-115" max="-55" value="-88" style="width:85px;" oninput="updateAudLevels()"> <span id="aud-floor-val">-88 dB</span></label>
       <label style="display:flex; align-items:center; gap:5px;">Contrast <input id="aud-range-slider" type="range" min="25" max="95" value="65" style="width:85px;" oninput="updateAudLevels()"> <span id="aud-range-val">65 dB</span></label>
-      <button id="aud-lock-btn" class="active" style="padding:3px 8px; font-size:11px; margin-left:auto;" onclick="audTxLock=!audTxLock; this.classList.toggle('active', audTxLock); this.textContent='TX=RX: '+(audTxLock?'LOCKED':'SPLIT');">TX=RX: LOCKED</button>
+      <button type="button" style="padding:3px 8px; font-size:11px; margin-left:auto;" onclick="findClearAudSlot()" title="Scan 400–2800 Hz audio passband and snap TX marker to quietest gap">🎯 Clear Slot</button>
+      <button id="aud-lock-btn" class="active" style="padding:3px 8px; font-size:11px;" onclick="audTxLock=!audTxLock; this.classList.toggle('active', audTxLock); this.textContent='TX=RX: '+(audTxLock?'LOCKED':'SPLIT');">TX=RX: LOCKED</button>
     </div>
     <div class="meter-wrap" style="height:7px; margin:2px 0 8px;"><div id="aud-bar" class="meter-bar"></div></div>
     <canvas id="aud-spec" width="600" height="95"></canvas>
@@ -648,6 +649,24 @@
     const wCtx = wfCanvas.getContext("2d");
     const wfRow = wCtx.createImageData(1024, 1);
     let txAudioHz = 1500, rxAudioHz = 1500, audMaxHz = 3515.625, audFloorDb = -88, audRangeDb = 65, audTxLock = true;
+    function findClearAudSlot() {
+      const bins = window._lastAudBins;
+      if (!bins || !bins.length) return;
+      const hzPerBin = 3500 / bins.length;
+      const lo = Math.max(2, Math.floor(400 / hzPerBin)), hi = Math.min(bins.length - 4, Math.floor(2800 / hzPerBin));
+      let bestHz = 1500, bestScore = Infinity;
+      for (let i = lo; i <= hi; i++) {
+        const sc = (bins[i - 1] + bins[i] + bins[i + 1]) / 3;
+        if (sc < bestScore) { bestScore = sc; bestHz = Math.round(i * hzPerBin); }
+      }
+      audTxLock = false;
+      const lb = document.getElementById("aud-lock-btn");
+      if (lb) { lb.classList.remove("active"); lb.textContent = "TX=RX: SPLIT"; }
+      txAudioHz = bestHz;
+      const lbl = document.getElementById("tx-off-lbl");
+      if (lbl) lbl.textContent = `TX: ${txAudioHz} Hz`;
+      sendCmd({ cmd: "PUBLISH", event: "modem.tx_offset", data: { hz: txAudioHz } });
+    }
     function updateAudLevels() { audFloorDb = Number(document.getElementById('aud-floor-slider').value); audRangeDb = Number(document.getElementById('aud-range-slider').value); document.getElementById('aud-floor-val').textContent = audFloorDb + ' dB'; document.getElementById('aud-range-val').textContent = audRangeDb + ' dB'; }
     const audSpec = document.getElementById("aud-spec");
     const audWf = document.getElementById("aud-wf");
@@ -671,6 +690,7 @@
         asCtx.fillText(String(hz), gx, 11);
       }
 
+      window._lastAudBins = bins;
       // Audio spectrum curve + waterfall row
       asCtx.strokeStyle = "#3fb950";
       asCtx.lineWidth = 1.3;
