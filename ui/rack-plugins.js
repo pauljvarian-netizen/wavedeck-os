@@ -124,7 +124,7 @@
     const now = Date.now();
     const list = [...targets.values()]
       .filter((t) => now - t.seenAt < 75000)
-      .sort((a, b) => (b.isReplyToMe - a.isReplyToMe) || ((b.tag ? 1 : 0) - (a.tag ? 1 : 0)) || (b.seenAt - a.seenAt))
+      .sort((a, b) => (b.isReplyToMe - a.isReplyToMe) || ((b.to === "CQ" ? 1 : 0) - (a.to === "CQ" ? 1 : 0)) || (b.seenAt - a.seenAt))
       .slice(0, 14);
     if (!list.length) {
       box.innerHTML = `<div style="color:#64748b;padding:4px;">Listening for FT8 CQs & replies...</div>`;
@@ -135,7 +135,8 @@
       const activeWork = seq.active && seq.call === t.call;
       card.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;margin-bottom:4px;border-radius:4px;border:1px solid ${t.isReplyToMe ? "#eab308" : activeWork ? "#22c55e" : "#1e293b"};background:${t.isReplyToMe ? "rgba(234,179,8,0.12)" : "#0b1220"};`;
       const badge = t.isReplyToMe ? `<span style="background:#eab308;color:#000;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">REPLY</span>`
-        : t.tag ? `<span style="background:#0284c7;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">${t.tag}</span>` : "";
+        : t.tag ? `<span style="background:#0284c7;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">CQ ${t.tag}</span>`
+        : t.to === "CQ" ? `<span style="background:#16a34a;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">CQ</span>` : "";
       const info = document.createElement("div");
       info.style.cssText = "display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;";
       const hzTag = t.audHz ? `<span style="color:#64748b;font-size:10px;">${t.audHz}Hz</span>` : "";
