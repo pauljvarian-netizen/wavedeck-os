@@ -122,7 +122,7 @@
 
         const styleSel = document.createElement("select");
         styleSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
-        [["digital_lines", "Data Lines"], ["led_bar", "LED Bars"]].forEach(([v, t]) => {
+        [["analog_arc", "Analog Arc"], ["led_bar", "LED Bars"], ["digital_lines", "Data Lines"]].forEach(([v, t]) => {
           const o = document.createElement("option"); o.value = v; o.textContent = t; styleSel.appendChild(o);
         });
 
@@ -133,28 +133,105 @@
         });
 
         styleSel.onchange = () => setWidgetOpt("meter_cluster", "style", styleSel.value);
-        countSel.onchange = () => setWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"].slice(0, Number(countSel.value)));
+        countSel.onchange = () => {
+          const n = Number(countSel.value);
+          const cur = getWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"]);
+          const pool = ["s_meter", "power", "swr", "alc"];
+          const next = [...cur.slice(0, n)];
+          while (next.length < n) next.push(pool[next.length % pool.length]);
+          setWidgetOpt("meter_cluster", "metrics", next);
+        };
         ctrls.append(styleSel, countSel);
         hdr.appendChild(ctrls);
 
+        const chPickers = document.createElement("div");
+        chPickers.style.cssText = "display:none;gap:4px;flex-wrap:wrap;margin-top:2px;";
+        chPickers.onclick = (e) => e.stopPropagation();
+        const chSelects = [0, 1, 2, 3].map((idx) => {
+          const s = document.createElement("select");
+          s.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#fbbf24;border:1px solid #475569;border-radius:4px;";
+          [["s_meter", `Ch${idx + 1}: S-METER`], ["power", `Ch${idx + 1}: RF PWR`], ["swr", `Ch${idx + 1}: SWR`], ["alc", `Ch${idx + 1}: ALC`]].forEach(([v, t]) => {
+            const o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o);
+          });
+          s.onclick = (e) => e.stopPropagation();
+          s.onchange = (e) => {
+            e.stopPropagation();
+            const cur = getWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"]);
+            setWidgetOpt("meter_cluster", "metrics", cur.map((k, i) => (i === idx ? s.value : k)));
+          };
+          chPickers.appendChild(s);
+          return s;
+        });
+
         const body = document.createElement("div");
         body.style.cssText = "display:grid;gap:5px;margin-top:4px;";
-        wrap.append(hdr, body);
+        wrap.append(hdr, chPickers, body);
         container.appendChild(wrap);
 
+        const drawArcGauge = (cvs, key, norm, valTxt) => {
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(140, cvs.clientWidth || 220), H = Math.max(76, cvs.clientHeight || 88);
+          cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+          const ctx = cvs.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = "#060b14"; ctx.fillRect(0, 0, W, H);
+          const cx = W / 2, cy = H * 0.94, r = Math.min(W * 0.42, H * 0.74);
+          const a0 = Math.PI * 1.18, a1 = Math.PI * 1.82;
+          ctx.lineWidth = 5; ctx.lineCap = "round";
+          ctx.strokeStyle = "#1e293b"; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
+          ctx.strokeStyle = norm > 0.8 ? "#ef4444" : "#38bdf8";
+          ctx.beginPath(); ctx.arc(cx, cy, r, a0, a0 + (a1 - a0) * norm); ctx.stroke();
+          const ang = a0 + (a1 - a0) * norm;
+          ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * (r + 4), cy + Math.sin(ang) * (r + 4)); ctx.stroke();
+          ctx.fillStyle = "#94a3b8"; ctx.font = "bold 9px monospace"; ctx.textAlign = "left";
+          ctx.fillText((METRIC_META[key]?.label || key).toUpperCase(), 6, 12);
+          ctx.fillStyle = "#f8fafc"; ctx.textAlign = "right"; ctx.fillText(valTxt, W - 6, 12);
+        };
+
         return () => {
-          const style = getWidgetOpt("meter_cluster", "style", "digital_lines");
+          const style = getWidgetOpt("meter_cluster", "style", "analog_arc");
           const metrics = getWidgetOpt("meter_cluster", "metrics", ["s_meter", "power", "swr", "alc"]);
           ctrls.style.display = state.editMode ? "flex" : "none";
+          chPickers.style.display = state.editMode ? "flex" : "none";
+          chSelects.forEach((s, idx) => {
+            s.style.display = idx < metrics.length ? "inline-block" : "none";
+            if (idx < metrics.length) s.value = metrics[idx];
+          });
           styleSel.value = style;
           countSel.value = String(metrics.length);
-          body.style.gridTemplateColumns = metrics.length >= 3 ? "1fr 1fr" : "1fr";
+          body.style.gridTemplateColumns = metrics.length >= 2 ? "1fr 1fr" : "1fr";
+          body.style.flex = "1";
           body.innerHTML = "";
-          metrics.forEach((key) => {
+          const order = ["s_meter", "power", "swr", "alc"];
+          const cycleMetric = (idx, curKey) => {
+            const nextKey = order[(order.indexOf(curKey) + 1) % order.length];
+            const updated = metrics.map((k, i) => (i === idx ? nextKey : k));
+            setWidgetOpt("meter_cluster", "metrics", updated);
+          };
+
+          if (style === "analog_arc") {
+            metrics.forEach((key, idx) => {
+              const meta = METRIC_META[key] || METRIC_META.s_meter;
+              const cvs = document.createElement("canvas");
+              cvs.style.cssText = "width:100%;height:100%;min-height:66px;border:1px solid #1e293b;border-radius:4px;display:block;";
+              if (state.editMode) {
+                cvs.title = "Click to cycle channel (S-METER / RF PWR / SWR / ALC)";
+                cvs.onclick = (e) => { e.stopPropagation(); cycleMetric(idx, key); };
+              }
+              body.appendChild(cvs);
+              requestAnimationFrame(() => drawArcGauge(cvs, key, meta.getNorm(state), meta.format(state)));
+            });
+            return;
+          }
+          metrics.forEach((key, idx) => {
             const meta = METRIC_META[key] || METRIC_META.s_meter;
             const pct = Math.round(meta.getNorm(state) * 100);
             const row = document.createElement("div");
             row.style.cssText = "background:#111827;border:1px solid #1e293b;border-radius:4px;padding:4px 7px;";
+            if (state.editMode) {
+              row.title = "Click to cycle channel (S-METER / RF PWR / SWR / ALC)";
+              row.onclick = (e) => { e.stopPropagation(); cycleMetric(idx, key); };
+            }
             row.innerHTML = `<div style="display:flex;justify-content:space-between;font:11px monospace;"><span style="color:#94a3b8;font-weight:700;">${meta.label}</span><span style="color:#38bdf8;font-weight:800;">${meta.format(state)}</span></div>`;
             if (style === "led_bar") {
               const barColor = pct > 80 ? "#ef4444" : pct > 55 ? "#f59e0b" : "#22c55e";
@@ -440,16 +517,27 @@
         wrap.style.cssText = "width:100%;height:100%;min-height:178px;background:#05080f;border:1px solid #334155;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;";
 
         const hdr = document.createElement("div");
-        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;font:700 10px monospace;color:#94a3b8;";
+        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:4px;font:700 10px monospace;color:#94a3b8;";
         const title = document.createElement("span");
+        const rightCtrls = document.createElement("div");
+        rightCtrls.style.cssText = "display:flex;align-items:center;gap:4px;";
+        const refSel = document.createElement("select");
+        refSel.title = "Waterfall Noise Floor (dBFS)";
+        refSel.style.cssText = "font-size:10px;padding:1px 3px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [-135, -125, -115, -105, -95].forEach((db) => {
+          const o = document.createElement("option"); o.value = String(db); o.textContent = `Floor ${db}dB`; refSel.appendChild(o);
+        });
+        refSel.onclick = (e) => e.stopPropagation();
+        refSel.onchange = () => setWidgetOpt("waterfall_scope", "floorDb", Number(refSel.value));
         const srcSel = document.createElement("select");
-        srcSel.style.cssText = "font-size:10px;padding:1px 4px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
-        [["rf", "Source: RF Panadapter"], ["audio", "Source: Audio Waterfall"]].forEach(([v, t]) => {
+        srcSel.style.cssText = "font-size:10px;padding:1px 3px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;";
+        [["rf", "RF"], ["audio", "Audio"]].forEach(([v, t]) => {
           const o = document.createElement("option"); o.value = v; o.textContent = t; srcSel.appendChild(o);
         });
         srcSel.onclick = (e) => e.stopPropagation();
         srcSel.onchange = () => setWidgetOpt("waterfall_scope", "source", srcSel.value);
-        hdr.append(title, srcSel);
+        rightCtrls.append(refSel, srcSel);
+        hdr.append(title, rightCtrls);
 
         const specCvs = document.createElement("canvas");
         specCvs.width = 480; specCvs.height = 46;
@@ -478,7 +566,8 @@
 
           for (let x = 0; x < W; x++) {
             const idx = Math.min(bins.length - 1, Math.floor((x / W) * bins.length));
-            const norm = Math.max(0, Math.min(1, (bins[idx] + 125) / 85));
+            const floorDb = Number(getWidgetOpt("waterfall_scope", "floorDb", -125));
+            const norm = Math.max(0, Math.min(1, (bins[idx] - floorDb) / 85));
             const y = sH - 2 - norm * (sH - 6);
             if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
 
@@ -498,10 +587,26 @@
         };
         wfListeners.add(listener);
 
+        const handleTune = (e) => {
+          if (state.editMode) return;
+          e.stopPropagation();
+          const want = getWidgetOpt("waterfall_scope", "source", "rf");
+          if (want !== "rf") return;
+          const r = e.currentTarget.getBoundingClientRect();
+          const frac = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+          setFrequency(state.freqHz + Math.round((frac * 48000) / 100) * 100);
+        };
+        specCvs.style.cursor = wfCvs.style.cursor = "crosshair";
+        specCvs.onclick = wfCvs.onclick = handleTune;
+        wrap.onwheel = (e) => {
+          if (state.editMode) return;
+          e.preventDefault(); e.stopPropagation();
+          setFrequency(state.freqHz + (e.deltaY < 0 ? 1 : -1) * (state.stepHz || 100));
+        };
         return () => {
           if (!document.body.contains(wrap)) { wfListeners.delete(listener); return; }
           const want = getWidgetOpt("waterfall_scope", "source", "rf");
-          srcSel.style.display = state.editMode ? "inline-block" : "none";
+          refSel.value = String(getWidgetOpt("waterfall_scope", "floorDb", -125));
           srcSel.value = want;
           title.textContent = want === "audio" ? "AUDIO PASSBAND WATERFALL" : "RF SPECTRUM & WATERFALL";
           const cached = want === "audio" ? state.lastAudFft : state.lastRfFft;

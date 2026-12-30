@@ -327,6 +327,7 @@
   </style>
   <script src="faceplate-presets.js"></script>
   <script src="rack-widgets-extra.js"></script>
+  <script src="rack-plugins.js"></script>
 </head>
 <body>
 
@@ -364,6 +365,7 @@
         <button id="btnRigctld" class="cockpit-btn" title="Configure External App TCP Bridge (WSJT-X, FLDigi, Loggers on 127.0.0.1:4532)">
           🔌 RIGCTLD :4532
         </button>
+        <button id="btnTogglePlugins" class="cockpit-btn" title="Show/Hide Digital Decoders & Live Spots Drawer">📡 Plugins</button>
         <button id="btnToggleTrace" class="cockpit-btn" title="Show/Hide Live CAT & Input Trace">
           Trace
         </button>
@@ -432,6 +434,7 @@
   </div>
 </div>
 
+<div id="pluginDrawer" style="display:none;width:100%;max-width:1320px;margin-top:10px;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:8px 12px;font-family:ui-monospace,monospace;font-size:11px;color:#cbd5e1;"></div>
 <div id="diagPanel" style="display:none;width:100%;max-width:1320px;margin-top:10px;background:#0f172a;border:1px solid #475569;border-radius:6px;padding:8px 12px;font-family:monospace;font-size:11px;color:#cbd5e1;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
     <strong style="color:#fbbf24;">LIVE CAT & INPUT TRACE</strong>
@@ -504,6 +507,7 @@
         }
         try {
           const msg = JSON.parse(evt.data);
+          if (window.onRackBusEvent) window.onRackBusEvent(msg, state);
           if (msg.event === "bus.shutdown") {
             window.wavedeckShutDown = true;
             wsStatusEl.textContent = "DAEMON STOPPED";
@@ -1646,6 +1650,19 @@
       drawVintageKnob, bindRotaryInteraction, getWidgetOpt, setWidgetOpt,
       renderAll: () => renderAll(),
     });
+  }
+  if (window.registerRackPluginWidgets) {
+    window.registerRackPluginWidgets(WIDGET_CATALOG, { state, setFrequency, sendBus, getWidgetOpt, setWidgetOpt });
+  }
+  const btnPlg = document.getElementById("btnTogglePlugins");
+  const plgDrw = document.getElementById("pluginDrawer");
+  if (btnPlg && plgDrw) {
+    btnPlg.onclick = () => {
+      const open = plgDrw.style.display === "none";
+      plgDrw.style.display = open ? "block" : "none";
+      btnPlg.classList.toggle("active", open);
+      if (open && window.mountRackPluginDrawer) window.mountRackPluginDrawer(plgDrw);
+    };
   }
 
   function applyPresetChrome() {
