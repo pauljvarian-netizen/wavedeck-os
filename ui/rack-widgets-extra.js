@@ -559,7 +559,27 @@
         });
         srcSel.onclick = (e) => e.stopPropagation();
         srcSel.onchange = () => setWidgetOpt("waterfall_scope", "source", srcSel.value);
-        rightCtrls.append(refSel, srcSel);
+        const clearBtn = document.createElement("button");
+        clearBtn.className = "cockpit-btn";
+        clearBtn.style.cssText = "font-size:10px;padding:1px 6px;display:none;";
+        clearBtn.textContent = "🎯 Clear Slot";
+        clearBtn.title = "Scan 400–2800 Hz audio passband and snap TX offset to quietest gap";
+        clearBtn.onclick = (e) => {
+          e.stopPropagation();
+          const bins = state.lastAudFft;
+          if (!bins || !bins.length) return;
+          const hzPerBin = 3500 / bins.length;
+          const lo = Math.max(2, Math.floor(400 / hzPerBin));
+          const hi = Math.min(bins.length - 4, Math.floor(2800 / hzPerBin));
+          let bestHz = 1500, bestScore = Infinity;
+          for (let i = lo; i <= hi; i++) {
+            const score = (bins[i - 1] + bins[i] + bins[i + 1]) / 3;
+            if (score < bestScore) { bestScore = score; bestHz = Math.round(i * hzPerBin); }
+          }
+          state.txAudioHz = bestHz;
+          if (typeof sendBus === "function") sendBus("PUBLISH", { event: "modem.tx_offset", data: { hz: bestHz } });
+        };
+        rightCtrls.append(clearBtn, refSel, srcSel);
         hdr.append(title, rightCtrls);
 
         const specCvs = document.createElement("canvas");
@@ -601,6 +621,24 @@
             rowImg.data[p + 3] = 255;
           }
           sCtx.stroke();
+          const wantMode = getWidgetOpt("waterfall_scope", "source", "rf");
+          if (wantMode === "audio") {
+            const xLo = (300 / 3500) * W, xHi = (3000 / 3500) * W;
+            sCtx.fillStyle = "rgba(15,23,42,0.68)";
+            sCtx.fillRect(0, 0, xLo, sH);
+            sCtx.fillRect(xHi, 0, W - xHi, sH);
+            const txX = Math.max(0, Math.min(W - 1, ((state.txAudioHz || 1500) / 3500) * W));
+            sCtx.strokeStyle = "#ef4444"; sCtx.lineWidth = 1.5;
+            sCtx.beginPath(); sCtx.moveTo(txX, 0); sCtx.lineTo(txX, sH); sCtx.stroke();
+            const sec = Math.floor(Date.now() / 1000);
+            if (sec % 15 === 0 && wrap.dataset.lastTick !== String(sec)) {
+              wrap.dataset.lastTick = String(sec);
+              for (let gx = 0; gx < W; gx += 8) {
+                const p = gx * 4;
+                rowImg.data[p] = 250; rowImg.data[p + 1] = 204; rowImg.data[p + 2] = 21;
+              }
+            }
+          }
           wfCtx.putImageData(rowImg, 0, 0);
         };
 
@@ -614,10 +652,15 @@
           if (state.editMode) return;
           e.stopPropagation();
           const want = getWidgetOpt("waterfall_scope", "source", "rf");
-          if (want !== "rf") return;
           const r = e.currentTarget.getBoundingClientRect();
-          const frac = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
-          setFrequency(state.freqHz + Math.round((frac * 48000) / 100) * 100);
+          const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+          if (want === "audio") {
+            const hz = Math.max(300, Math.min(3000, Math.round((ratio * 3500) / 10) * 10));
+            state.txAudioHz = hz;
+            if (typeof sendBus === "function") sendBus("PUBLISH", { event: "modem.tx_offset", data: { hz } });
+            return;
+          }
+          setFrequency(state.freqHz + Math.round(((ratio - 0.5) * 48000) / 100) * 100);
         };
         specCvs.style.cursor = wfCvs.style.cursor = "crosshair";
         specCvs.onclick = wfCvs.onclick = handleTune;
@@ -631,7 +674,8 @@
           const want = getWidgetOpt("waterfall_scope", "source", "rf");
           refSel.value = String(getWidgetOpt("waterfall_scope", "floorDb", -125));
           srcSel.value = want;
-          title.textContent = want === "audio" ? "AUDIO PASSBAND WATERFALL" : "RF SPECTRUM & WATERFALL";
+          clearBtn.style.display = want === "audio" ? "inline-flex" : "none";
+          title.textContent = want === "audio" ? `AUDIO PASSBAND • TX ${state.txAudioHz || 1500}Hz` : "RF SPECTRUM & WATERFALL";
           const cached = want === "audio" ? state.lastAudFft : state.lastRfFft;
           if (cached) drawFrame(cached);
         };
