@@ -56,10 +56,10 @@
     return (n >= 0 ? "+" : "-") + String(Math.abs(n)).padStart(2, "0");
   };
 
-  function transmitStage(msgText, label) {
+  function transmitStage(msgText, label, reps = 4) {
     if (!busSend || !msgText) return;
     seq.status = `${label}: ${msgText}`;
-    busSend("PUBLISH", { event: "modem.tx", data: { mode: "FT8", text: msgText, hz: seq.txHz, repeat: 4, gain: txGain() } });
+    busSend("PUBLISH", { event: "modem.tx", data: { mode: "FT8", text: msgText, hz: seq.txHz, repeat: reps, gain: txGain() } });
   }
 
   function logQsoToQlog(call, rstRcvd, rstSent, grid) {
@@ -102,12 +102,12 @@
     } else if (/^[+-]\d{2}$/.test(pay)) {
       seq.snr = pay; seq.stage = "R_REPORT"; transmitStage(`${p.call} ${me} R${fmtSnr(p.snr)}`, "R+RPT");
     } else if (/^R[+-]\d{2}$/.test(pay)) {
-      seq.snr = pay.slice(1); seq.stage = "RR73"; transmitStage(`${p.call} ${me} RR73`, "RR73");
+      seq.snr = pay.slice(1); seq.stage = "RR73"; transmitStage(`${p.call} ${me} RR73`, "RR73", 1);
       if (!seq.logged) logQsoToQlog(p.call, seq.snr, p.snr, seq.grid);
       seq.active = false;
     } else if (pay === "RR73" || pay === "73") {
       if (!seq.logged) logQsoToQlog(p.call, seq.snr, p.snr, seq.grid);
-      transmitStage(`${p.call} ${me} 73`, "73");
+      transmitStage(`${p.call} ${me} 73`, "73", 1);
       seq.active = false; seq.stage = "DONE";
     }
   }
