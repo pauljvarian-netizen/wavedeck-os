@@ -38,10 +38,12 @@
     return { call: from, to, payload, tag, snr: snrVal ?? "", isReplyToMe: Boolean(me && to === me), raw: clean };
   }
 
+  const txGain = () => Math.max(0.02, Math.min(0.60, Number(localStorage.getItem("wavedeck_ft8_gain") || 0.15)));
+
   function transmitStage(msgText, label) {
     if (!busSend || !msgText) return;
     seq.status = `${label}: ${msgText}`;
-    busSend("PUBLISH", { event: "modem.tx", data: { mode: "FT8", text: msgText, hz: seq.txHz, repeat: 4, gain: 0.5 } });
+    busSend("PUBLISH", { event: "modem.tx", data: { mode: "FT8", text: msgText, hz: seq.txHz, repeat: 4, gain: txGain() } });
   }
 
   function logQsoToQlog(call, rstRcvd, rstSent, grid) {
@@ -258,6 +260,7 @@
         <span id="rpSeqStatus" style="font-size:11px;color:#4ade80;min-width:140px;">Idle</span>
         <button id="rpCq" class="cockpit-btn">CQ</button>
         <input id="rpTxIn" type="text" placeholder="Manual FT8 / JS8 TX message..." style="flex:1;min-width:160px;background:#020617;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:4px 8px;font:12px ui-monospace,monospace;user-select:text;"/>
+        <label title="FT8 USB Audio Drive (adjust so FTdx10 ALC stays 0–2 bars)" style="display:flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;">Drive <input id="rpDrive" type="range" min="2" max="50" value="15" style="width:68px;"/><span id="rpDrvVal">15%</span></label>
         <button id="rpSend" class="cockpit-btn active">Send TX</button>
         <button id="rpAbort" class="cockpit-btn" style="border-color:#ef4444;color:#fca5a5;">Abort</button>
       </div>`;
@@ -280,6 +283,16 @@
         transmitStage(txt, "MANUAL");
         txIn.value = "";
       };
+      const drvIn = drawerEl.querySelector("#rpDrive"), drvVal = drawerEl.querySelector("#rpDrvVal");
+      if (drvIn && drvVal) {
+        const initPct = Math.round(txGain() * 100);
+        drvIn.value = String(initPct); drvVal.textContent = initPct + "%";
+        drvIn.oninput = () => {
+          const pct = Number(drvIn.value);
+          drvVal.textContent = pct + "%";
+          localStorage.setItem("wavedeck_ft8_gain", (pct / 100).toFixed(2));
+        };
+      }
       drawerEl.querySelector("#rpSend").onclick = doTx;
       txIn.onkeydown = (e) => { if (e.key === "Enter") doTx(); };
       drawerEl.querySelector("#rpAbort").onclick = () => { seq.active = false; seq.stage = "IDLE"; seq.status = "Aborted"; sendBus("PUBLISH", { event: "modem.tx_abort", data: {} }); notify(); };
