@@ -293,12 +293,13 @@ async def run_plugin(ws_url: str):
                             rem = now % 15.0
                             slot_idx = int(now // 15)
                             want_odd = 1 if par == "odd" else (0 if par == "even" else None)
-                            if want_odd is not None and (slot_idx % 2) != want_odd:
-                                wait_s = (15.0 - rem) + 15.0
-                            elif c == 1 and rem <= 1.2 and (want_odd is None or (slot_idx % 2) == want_odd):
+                            if c == 1 and rem <= 1.2 and (want_odd is None or (slot_idx % 2) == want_odd):
                                 wait_s = 0.05
                             else:
-                                wait_s = (15.0 - rem) + (15.0 if (want_odd is not None and ((slot_idx + 1) % 2) != want_odd) else 0.0)
+                                nxt = slot_idx + 1
+                                if want_odd is not None and (nxt % 2) != want_odd:
+                                    nxt += 1
+                                wait_s = max(0.05, (nxt * 15.0) - now)
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
                                 "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
                             try:
