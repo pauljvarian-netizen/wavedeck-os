@@ -50,6 +50,12 @@
 
   const txGain = () => Math.max(0.002, Math.min(0.20, Number(localStorage.getItem("wavedeck_ft8_gain") || 0.01)));
 
+  const fmtSnr = (s) => {
+    const n = parseInt(s, 10);
+    if (isNaN(n)) return "-10";
+    return (n >= 0 ? "+" : "-") + String(Math.abs(n)).padStart(2, "0");
+  };
+
   function transmitStage(msgText, label) {
     if (!busSend || !msgText) return;
     seq.status = `${label}: ${msgText}`;
@@ -76,7 +82,7 @@
     if (t.isReplyToMe && /^R?[+-]\d{2}$/.test(t.payload)) {
       const rpt = t.payload.replace(/^R/, "");
       seq.stage = t.payload.startsWith("R") ? "RR73" : "R_REPORT";
-      transmitStage(t.payload.startsWith("R") ? `${t.call} ${me} RR73` : `${t.call} ${me} R${seq.snr || "-10"}`, seq.stage);
+      transmitStage(t.payload.startsWith("R") ? `${t.call} ${me} RR73` : `${t.call} ${me} R${fmtSnr(seq.snr)}`, seq.stage);
       if (t.payload.startsWith("R")) logQsoToQlog(t.call, rpt, seq.snr, seq.grid);
     } else {
       seq.stage = "CALL";
@@ -89,7 +95,7 @@
     if (!seq.active || !seq.auto || p.call !== seq.call || !p.isReplyToMe) return;
     const me = myCall(), pay = p.payload;
     if (!/^(RR73|73)$/.test(pay)) {
-      seq.grid = pay; seq.stage = "REPORT"; transmitStage(`${p.call} ${me} ${p.snr || "-10"}`, "REPORT");
+      seq.grid = pay; seq.stage = "REPORT"; transmitStage(`${p.call} ${me} ${fmtSnr(p.snr)}`, "REPORT");
     } else if (/^[+-]\d{2}$/.test(pay)) {
       seq.snr = pay; seq.stage = "R_REPORT"; transmitStage(`${p.call} ${me} R${p.snr}`, "R+RPT");
     } else if (/^R[+-]\d{2}$/.test(pay)) {

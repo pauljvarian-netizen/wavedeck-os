@@ -279,7 +279,10 @@ async def run_plugin(ws_url: str):
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
                     tx_task = asyncio.create_task(cw_tx_seq())
                 elif mode == "FT8":
-                    if tx_task and not tx_task.done(): continue
+                    if tx_task and not tx_task.done():
+                        abort_ev.set()
+                        try: await asyncio.wait_for(tx_task, timeout=0.6)
+                        except Exception: pass
                     abort_ev.clear()
                     cycles = int(ed.get("repeat", 5))
                     parity = str(ed.get("parity", "")).lower()
