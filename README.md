@@ -15,7 +15,7 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 * **Open & Extensible by Design:** Every component talks over a documented, versioned WebSocket event bus (`docs/ARCHITECTURE.md`), making it easy to add new YAML rig profiles, DSP plugins, or external hardware bridges without touching core daemon code.
 * **Forward-Looking, Never Locked In:** Built to evolve toward native multi-mode digital operation, multi-rig switching, and remote shack access—100% open source under the MIT License.
 
-## Key Features (v0.9.0-beta)
+## Key Features (v0.9.1-beta)
 * **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) with live UI toggle for external apps (Nexus, OpenHamClock, QLog, WSJT-X).
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
 * **60 FPS Panadapter & Smart Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio passband waterfall featuring one-click **🎯 Clear Slot** TX placement, `300–3000 Hz` passband curtains, 15-second UTC cycle gridlines, and decoded callsign overlays.
@@ -28,7 +28,7 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 ![Ol' Geezer's Radio Custom Faceplate](docs/images/ol-geezers-radio.png)
 *The vintage **Ol' Geezer's Radio** rack preset in `ui/custom.html` — featuring an 11-band illuminated slide-rule dial, 8-digit Nixie VFO, backlit analog sector meter, weighted flywheel, 3D chrome bat-handle toggles, click-and-swap module slots, and a built-in `RIGCTLD :4532` bridge toggle.*
 
-## Native Two-Way Digital & CW (v0.9.0-beta)
+## Native Two-Way Digital & CW (v0.9.1-beta)
 * **Forward-Looking FT8 Cockpit (`ui/rack-plugins.js`):** Parsed **FT8 Target Cards** with green `CQ`, blue `CQ POTA/SOTA`, and gold `REPLY` badges, audio Hz pitch pills, live **Active QSO** transcript, automatic odd/even UTC slot parity, fine `0.2%–15%` USB audio `Drive` control, and a 1-click **Work** 4-step Auto-Sequencer.
 * **Native RX/TX Engines:** FT8, FT4, WSPR, 4ms Goertzel CW, Squaring-AFC BPSK31, and ATC RTTY.
 * **Direct QLog UDP & Local ADIF Backup (`plugins/qlog_logger.py`):** Automatically logs completed QSOs in ADIF 3.1.4 via UDP (`127.0.0.1:9876`) to QLog while saving a local backup log on disk.

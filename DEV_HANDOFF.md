@@ -1,23 +1,23 @@
 WaveDeck-OS Development Handoff
 
-• Version: v0.9.0-beta
+• Version: v0.9.1-beta
 • Repo: https://github.com/pauljvarian-netizen/wavedeck-os
-• Target Hardware / Stack: Linux Mint & Windows 11, Python backend (wavedeckd.py), HTML/JS frontend (ui/), Yaesu FTdx10, SDRplay RSP1B, QLog, WSJT-X, JS8Call.
+• Target Hardware / Stack: Linux Mint & Windows 11, Python backend (wavedeckd.py), HTML/JS frontend (ui/), Yaesu FTdx10, SDRplay RSP1B, WSJT-X (jt9/ft8code), JS8Call.
 
 Current State
 
-• Audits Completed: All tracked core/, plugins/, ui/, scripts/, and docs/ files audited for RF safety and privacy (zero private IPs, usernames, or local paths).
-• Completed Features & Fixes (Dec 30, 2026 — Phases 4, 5 & 6):
-  - Modular Upper-Deck Layouts & Chassis Finishes (ui/custom.html, ui/faceplate-presets.js): Added Classic 70/30, 3-Column Rack, Eyebrow + 3-Bay, and Contest 60/40 + Eyebrow deck styles; Dark Rack, Brushed Steel, and Vintage Bakelite finishes; programmable 4-key/6-key Macro & App Banks (F1–F6); and JSON config export/import with automatic backup snapshots.
-  - Smart FT8 Target Cards, 4-Step Auto-Sequencer & QLog UDP (ui/rack-plugins.js): Replaced raw text-only hunting with parsed FT8 Target Cards (POTA/SOTA/Reply badges, audio Hz pitch pills, SNR, and grid), one-click Work auto-sequencing (CALL -> REPORT -> R+RPT -> RR73), and direct ADIF 3.1.4 logging to QLog via UDP.
-  - Forward-Looking Waterfall & "Find Clear Slot" (ui/rack-widgets-extra.js, ui/index.html): Added one-click "🎯 Clear Slot" TX placement (scanning 400–2800 Hz for the quietest gap), 300–3000 Hz passband curtains, 15-second UTC cycle gridlines, 1:1 dynamic canvas width scaling, and decoded FT8 callsign overlays on the audio waterfall.
-  - Live POTA/SOTA Spot Feed & RF Waterfall Pins (plugins/pota_sota_spots.py, scripts/start.sh): Streams live Parks on the Air and Summits on the Air spots onto the WebSocket bus and renders 3-lane staggered, clickable callsign tags on the RF panadapter.
-  - TX Band-Edge Guardrails & Auto-ALC Trim (plugins/tx_engine.py): Enforces US amateur band-edge limits (dial + audio offset) before keying and automatically trims audio drive if ALC exceeds threshold.
+• Audits Completed: All tracked core/, plugins/, ui/, scripts/, and docs/ files audited for RF safety and privacy (zero private IPs, usernames, or local paths). On-air FT8 QSOs verified end-to-end on Yaesu FTdx10 with native ADIF logging.
+• Completed Features & Fixes (Dec 30, 2026 — Phases 4–7):
+  - Native ADIF 3.1.4 Logbook & Operating Intelligence (plugins/qlog_logger.py, ui/rack-plugins.js): Built a self-contained ADIF logbook engine (`logs/wavedeck_qso.adi`, git-ignored) with live WebSocket history sync (`qlog.fetch` / `qlog.history`), an in-cockpit `Logbook` tab (live QSO/Grid/Band counters + 1-click `.adi` export for LoTW/QRZ/POTA), strict Maidenhead `GRIDSQUARE` validation, duplicate-QSO suppression, and optional background UDP forwarding (`127.0.0.1:9876`).
+  - Real-Time `B4` & `NEW GRID` Target Card Badges + Unified Cockpit (ui/rack-plugins.js, ui/index.html): Cross-references live FT8 callers against logged QSOs in real time (`B4` dupe pills and `NEW GRID` highlights), displays a live `ACTIVE QSO` transcript, and unifies `ui/index.html` and `ui/custom.html` onto the single `rack-plugins.js` digital cockpit.
+  - Exact 30-Second UTC Slot Lock & Single-Shot `RR73` Sign-Off (plugins/tx_engine.py, ui/rack-plugins.js): Locks FT8 retry sequences to exact 30.0s UTC slot boundaries (`first_slot + (c - 1) * 2`) with immediate reply preemption on `REPORT`/`RR73` stages and single-shot (`repeat: 1`) final `RR73`/`73` sign-off.
+  - Smooth AF/RF Gain Sliders & Modular Upper-Deck Layouts (ui/rack-widgets-extra.js, ui/custom.html, ui/faceplate-presets.js): Upgraded `dual_knob` to calibrated `AF VOL` / `RF GAIN` sliders with full `0–255` CAT scaling; added Classic 70/30, 3-Column Rack, Eyebrow + 3-Bay, and Contest 60/40 + Eyebrow layouts; Dark Rack, Brushed Steel, and Vintage Bakelite finishes; programmable Macro Banks (`F1–F6`); and JSON preset export/import with auto-backup snapshots.
+  - Forward-Looking Waterfall, POTA/SOTA Pins & TX Guardrails (ui/rack-widgets-extra.js, plugins/pota_sota_spots.py, plugins/tx_engine.py): Added one-click "🎯 Clear Slot" TX placement, 300–3000 Hz passband curtains, 15s UTC cycle gridlines, decoded callsign overlays, live POTA/SOTA spot pins on the RF panadapter, US amateur band-edge TX guardrails, and automatic ALC drive trim.
 
 Next Priorities
 
-1. On-air verification of the 4-step FT8 Auto-Sequencer + QLog UDP logging and POTA/SOTA spot pins.
-2. Optional PSKReporter path-confidence badges ("Can I reach them?" SNR feedback) and multi-rig profile switching.
+1. Optional PSKReporter path-confidence badges ("Can I reach them?" live SNR feedback) and POTA/SOTA park reference (`SIG_INFO`) auto-enrichment in ADIF records.
+2. Multi-rig profile quick-switching from the cockpit header.
 3. Responsive mobile/tablet remote shack layout refinements over WireGuard/Tailscale.
 
 Session Rules
