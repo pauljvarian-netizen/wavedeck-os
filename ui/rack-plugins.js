@@ -84,6 +84,9 @@
       seq.stage = t.payload.startsWith("R") ? "RR73" : "R_REPORT";
       transmitStage(t.payload.startsWith("R") ? `${t.call} ${me} RR73` : `${t.call} ${me} R${fmtSnr(seq.snr)}`, seq.stage);
       if (t.payload.startsWith("R")) logQsoToQlog(t.call, rpt, seq.snr, seq.grid);
+    } else if (t.isReplyToMe) {
+      seq.stage = "REPORT";
+      transmitStage(`${t.call} ${me} ${fmtSnr(seq.snr)}`, "REPORT");
     } else {
       seq.stage = "CALL";
       transmitStage(`${t.call} ${me} ${myGrid()}`, "CALL");
