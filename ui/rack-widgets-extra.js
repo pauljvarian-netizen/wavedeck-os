@@ -510,21 +510,75 @@
       },
     };
 
+    function openMacroEditor(item, onSave) {
+      let bd = document.getElementById("macroEditModal");
+      if (!bd) {
+        bd = document.createElement("div");
+        bd.id = "macroEditModal";
+        bd.className = "modal-backdrop";
+        bd.innerHTML = `<div class="modal-card" style="max-width:360px;">
+          <div class="modal-header"><span class="modal-title">CONFIGURE MACRO KEY</span><button id="meClose" class="cockpit-btn">✕</button></div>
+          <div style="display:flex;flex-direction:column;gap:9px;font-size:12px;">
+            <label>Button Label<input id="meLbl" maxlength="14" style="width:100%;margin-top:3px;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;"/></label>
+            <label>Action Type<select id="meType" style="width:100%;margin-top:3px;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;">
+              <option value="qsy">QSY + Mode Preset (Hz,MODE)</option>
+              <option value="cat">Rig CAT Action (e.g. atu_tune, vfo_swap)</option>
+              <option value="url">App / Web Launcher (URL or URI)</option>
+            </select></label>
+            <label><span id="meHint">Target Value</span><input id="meVal" style="width:100%;margin-top:3px;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:4px;"/></label>
+          </div>
+          <div class="modal-footer" style="justify-content:flex-end;gap:8px;">
+            <button id="meCancel" class="cockpit-btn">Cancel</button>
+            <button id="meApply" class="cockpit-btn active">Save Key</button>
+          </div></div>`;
+        document.body.appendChild(bd);
+      }
+      const lblEl = bd.querySelector("#meLbl"), typeEl = bd.querySelector("#meType"), valEl = bd.querySelector("#meVal"), hintEl = bd.querySelector("#meHint");
+      const hints = { qsy: "Frequency Hz, Mode (e.g. 14074000,DATA-U)", cat: "CAT Action (e.g. atu_tune, vfo_swap)", url: "URL / App URI (e.g. https://pota.app)" };
+      lblEl.value = item.label; typeEl.value = item.type; valEl.value = item.val; hintEl.textContent = hints[item.type] || "Target Value";
+      typeEl.onchange = () => { hintEl.textContent = hints[typeEl.value] || "Target Value"; };
+      const close = () => bd.classList.remove("open");
+      bd.querySelector("#meClose").onclick = bd.querySelector("#meCancel").onclick = close;
+      bd.querySelector("#meApply").onclick = () => {
+        onSave({ label: (lblEl.value.trim() || item.label).slice(0, 14), type: typeEl.value, val: valEl.value.trim() || item.val });
+        close();
+      };
+      bd.classList.add("open");
+    }
+
     catalog.macro_bank = {
       title: "Station Macro & App Bank",
-      desc: "4 programmable keys for QSY+Mode macros, CAT actions, or App/URL launchers",
+      desc: "4 wide two-line color-coded keys for FT8/POTA QSY, CAT macros, or App launchers",
       zone: "apron",
       group: "commands",
-      create(container) {
+      create(container, zone = "apron", index = 0) {
+        const isUpper = zone !== "apron";
+        const count = isUpper ? 6 : 4;
+        const optKey = `macro_bank_${zone}_${index}`;
         const defaults = [
-          { label: "20m FT8", type: "qsy", val: "14074000,DATA-U" },
-          { label: "40m CW",  type: "qsy", val: "7030000,CW-U" },
-          { label: "ATU TUNE", type: "cat", val: "atu_tune" },
+          { label: "20M FT8", type: "qsy", val: "14074000,DATA-U" },
+          { label: "40M POTA", type: "qsy", val: "7240000,LSB" },
+          { label: "POTA SPOTS", type: "url", val: "https://pota.app" },
           { label: "PSK MAP", type: "url", val: "https://pskreporter.info" },
+          { label: "ATU TUNE", type: "cat", val: "atu_tune" },
+          { label: "VFO A↔B", type: "cat", val: "vfo_swap" },
         ];
+        const accents = { qsy: "#fbbf24", cat: "#38bdf8", url: "#4ade80" };
         const wrap = document.createElement("div");
-        wrap.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:5px;padding:6px;background:#0b111c;border:1px solid #334155;border-radius:6px;width:168px;height:98px;align-items:center;box-sizing:border-box;";
+        wrap.style.cssText = isUpper
+          ? "display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:10px;background:#0b111c;border:1px solid #334155;border-radius:6px;width:100%;height:100%;min-height:178px;box-sizing:border-box;"
+          : "display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px;background:#0b111c;border:1px solid #334155;border-radius:6px;width:236px;height:98px;box-sizing:border-box;";
         container.appendChild(wrap);
+
+        const formatSub = (m) => {
+          if (m.type === "qsy") {
+            const [hz, md] = m.val.split(",").map((s) => s.trim());
+            const mhz = Number(hz) ? (Number(hz) / 1e6).toFixed(3) : hz;
+            return `${mhz} ${md || ""}`.trim();
+          }
+          if (m.type === "url") return m.val.replace(/^https?:\/\/(www\.)?/, "").split("/")[0].toUpperCase();
+          return `CAT • ${m.val.toUpperCase()}`;
+        };
 
         const runMacro = (m) => {
           if (!m || !m.val) return;
@@ -533,39 +587,38 @@
             const hz = Number(hzStr);
             if (!Number.isNaN(hz) && hz > 0) setFrequency(hz);
             if (mode) setMode(mode);
-          } else if (m.type === "cat") {
-            rigAction(m.val.trim());
-          } else if (m.type === "url") {
-            window.open(m.val.trim(), "_blank", "noopener,noreferrer");
-          }
+          } else if (m.type === "cat") rigAction(m.val.trim());
+          else if (m.type === "url") window.open(m.val.trim(), "_blank", "noopener,noreferrer");
         };
 
         return () => {
-          const list = getWidgetOpt("macro_bank", "buttons", defaults);
+          const list = getWidgetOpt(optKey, "buttons", defaults);
           wrap.innerHTML = "";
-          list.slice(0, 4).forEach((item, idx) => {
+          list.slice(0, count).forEach((item, idx) => {
+            const accent = accents[item.type] || "#fbbf24";
             const b = document.createElement("button");
             b.type = "button";
             b.className = "cockpit-btn";
-            b.style.cssText = "justify-content:center;padding:6px 4px;font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
-            b.textContent = state.editMode ? `✎ ${item.label}` : item.label;
-            b.title = state.editMode ? "Click to configure macro key" : `${item.type.toUpperCase()}: ${item.val}`;
+            b.style.cssText = `flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:4px 7px;border-left:3px solid ${accent};overflow:hidden;min-width:0;`;
+            b.innerHTML = `<span style="font-size:11px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${state.editMode ? "✎ " : ""}${item.label}</span><span style="font:700 8.5px monospace;color:${accent};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${formatSub(item)}</span>`;
             b.onclick = (e) => {
               e.stopPropagation();
               if (!state.editMode) { runMacro(item); return; }
-              const nextLbl = prompt("Button Label (max 10 chars):", item.label);
-              if (nextLbl === null) return;
-              const nextType = (prompt("Action Type: qsy | cat | url", item.type) || item.type).trim().toLowerCase();
-              const hint = nextType === "qsy" ? "14074000,DATA-U" : nextType === "cat" ? "atu_tune" : "https://pskreporter.info";
-              const nextVal = prompt(`Target Value (${hint}):`, item.val);
-              if (nextVal === null) return;
-              const updated = list.map((x, i) => i === idx ? { label: (nextLbl.trim() || item.label).slice(0, 10), type: nextType, val: nextVal.trim() } : x);
-              setWidgetOpt("macro_bank", "buttons", updated);
+              openMacroEditor(item, (updatedKey) => {
+                setWidgetOpt(optKey, "buttons", list.map((x, i) => (i === idx ? updatedKey : x)));
+              });
             };
             wrap.appendChild(b);
           });
         };
       },
+    };
+
+    catalog.macro_bank_upper = {
+      ...catalog.macro_bank,
+      title: "Station Macro & App Pad (6-Key)",
+      desc: "Upper-bay 6-key color-coded command pad for FT8/POTA QSY, CAT macros, or App launchers",
+      zone: "upper",
     };
   };
 })();

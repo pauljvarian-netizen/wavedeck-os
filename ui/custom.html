@@ -140,6 +140,27 @@
       gap: 14px;
       align-items: stretch;
     }
+    body.upper-grid-3col .upper-slots,
+    body.upper-eyebrow-3bay .upper-slots {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    body.upper-grid-3col .right-inst-stack,
+    body.upper-eyebrow-3bay .right-inst-stack {
+      display: contents;
+    }
+    .vfo-eyebrow {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #070b14;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 6px 14px;
+      margin-bottom: 10px;
+      font-family: ui-monospace, monospace;
+    }
+    body.upper-eyebrow-3bay .vfo-eyebrow { display: flex; }
     .upper-slots > div { min-width: 0; }
 
     .right-inst-stack {
@@ -321,6 +342,11 @@
         <a href="index.html" class="cockpit-btn">◀ Main Screen</a>
         <select id="presetSelect" class="cockpit-btn" title="Switch Faceplate Preset"></select>
         <button id="btnCustomize" class="cockpit-btn">⚙ Edit Rack</button>
+        <select id="upperLayoutSelect" class="cockpit-btn" style="display:none;" title="Upper Deck Layout (User Presets)">
+          <option value="classic_70_30">Deck: Classic 70/30</option>
+          <option value="grid_3col">Deck: 3-Column Rack</option>
+          <option value="eyebrow_3bay">Deck: Eyebrow + 3-Bay</option>
+        </select>
         <select id="finishSelect" class="cockpit-btn" style="display:none;" title="Chassis Finish (User Presets)">
           <option value="dark-rack">Finish: Dark Rack</option>
           <option value="brushed-steel">Finish: Brushed Steel</option>
@@ -345,6 +371,7 @@
       </div>
     </div>
 
+    <div id="vfoEyebrow" class="vfo-eyebrow"></div>
     <div class="upper-slots">
       <div class="module-slot full-width" data-zone="upperMain" data-index="0">
       </div>
@@ -534,6 +561,10 @@
       ws.onerror = () => { ws.close(); };
     } catch (_) {}
   }
+  window.addEventListener("beforeunload", () => {
+    window.wavedeckShutDown = true;
+    if (ws && ws.readyState <= 1) ws.close(1000, "page_nav");
+  });
 
   const diagLogEl = document.getElementById("diagLog");
   const traceLines = new Array();
@@ -1619,6 +1650,10 @@
 
   function applyPresetChrome() {
     const fin = activePreset.finish || "dark-rack";
+    const uStyle = activePreset.upperStyle || "classic_70_30";
+    document.body.classList.remove("upper-grid-3col", "upper-eyebrow-3bay");
+    if (uStyle === "grid_3col") document.body.classList.add("upper-grid-3col");
+    if (uStyle === "eyebrow_3bay") document.body.classList.add("upper-eyebrow-3bay");
     document.body.classList.remove("finish-dark-rack", "finish-brushed-steel", "finish-vintage-bakelite");
     if (["dark-rack", "brushed-steel", "vintage-bakelite"].includes(fin)) {
       document.body.classList.add(`finish-${fin}`);
@@ -1637,12 +1672,22 @@
       sel.value = activePreset.id;
     }
     const ed = state.editMode;
+    const upSel = document.getElementById("upperLayoutSelect");
+    if (upSel) {
+      upSel.style.display = ed ? "inline-flex" : "none";
+      upSel.value = uStyle;
+      upSel.onchange = (e) => {
+        activePreset.upperStyle = e.target.value;
+        saveLayout();
+        applyPresetChrome();
+        renderAll();
+      };
+    }
     const finSel = document.getElementById("finishSelect");
     if (finSel) {
-      finSel.style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
+      finSel.style.display = ed ? "inline-flex" : "none";
       finSel.value = ["dark-rack", "brushed-steel", "vintage-bakelite"].includes(fin) ? fin : "dark-rack";
       finSel.onchange = (e) => {
-        if (activePreset.builtin) return;
         activePreset.finish = e.target.value;
         saveLayout();
         applyPresetChrome();
@@ -1668,6 +1713,16 @@
   }
 
   function renderAll() {
+    const eb = document.getElementById("vfoEyebrow");
+    if (eb && activePreset.upperStyle === "eyebrow_3bay") {
+      const mhz = (state.freqHz / 1e6).toFixed(6);
+      const sPct = Math.round(Math.min(100, ((state.meters?.s_meter || 0) / 255) * 100));
+      const pwrW = Math.round(((state.meters?.power || 0) / 255) * 100);
+      const swr = (1.0 + ((state.meters?.swr || 0) / 255) * 3.0).toFixed(1);
+      eb.innerHTML = `<span style="color:#94a3b8;font-size:11px;font-weight:700;">S-METER <strong style="color:#22c55e;">${sPct}%</strong> &nbsp;|&nbsp; PWR <strong style="color:#fbbf24;">${pwrW}W</strong> &nbsp;|&nbsp; SWR <strong style="color:#38bdf8;">${swr}:1</strong></span>`
+        + `<span style="font-size:24px;font-weight:900;color:#38bdf8;letter-spacing:1.5px;text-shadow:0 0 10px rgba(56,189,248,0.5);">${mhz} <small style="font-size:12px;color:#fbbf24;">${state.mode}</small></span>`
+        + `<span style="color:#94a3b8;font-size:11px;font-weight:700;">STEP <strong style="color:#f8fafc;">${state.stepHz}Hz</strong> &nbsp;|&nbsp; ${state.nb ? "NB " : ""}${state.nr ? "NR" : "DSP RDY"}</span>`;
+    }
     activeRenderers.forEach((fn) => fn());
   }
 
@@ -1680,7 +1735,7 @@
 
     const mod = WIDGET_CATALOG[moduleId];
     if (mod) {
-      const drawFn = mod.create(slotEl);
+      const drawFn = mod.create(slotEl, zone, index);
       activeRenderers.push(drawFn);
     }
 
@@ -1756,6 +1811,7 @@
       name: name.trim(),
       badge: `🎛️  ${name.trim().toUpperCase()}  🎛️`,
       finish: activePreset.finish || "dark-rack",
+      upperStyle: activePreset.upperStyle || "classic_70_30",
       layout: PAPI.clone(layout),
       widgetOpts: PAPI.clone(activePreset.widgetOpts || {}),
     });

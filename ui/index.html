@@ -130,6 +130,7 @@
     .my-call-tag { background: #00f5d428; color: #00f5d4; border: 1px solid #00f5d488; border-radius: 4px; padding: 0 4px; font-weight: 800; }
     .warn { background: #d2992222; border: 1px solid #d29922; color: #e3b341; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
   </style>
+  <link rel="icon" href="data:," />
 </head>
 <body>
 <div class="cockpit-grid">
@@ -1791,6 +1792,12 @@ document.addEventListener('click', (e) => {
   if (menu && wrap && !wrap.contains(e.target)) {
     menu.style.display = 'none';
   }
+});
+</script>
+<script>
+window.addEventListener("beforeunload", () => {
+  window.wavedeckShutDown = true;
+  if (typeof ws !== "undefined" && ws && ws.readyState <= 1) ws.close(1000, "page_nav");
 });
 </script>
 </body>
