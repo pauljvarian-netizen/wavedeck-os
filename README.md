@@ -15,22 +15,23 @@ Amateur radio software has been trapped for decades in 1990s desktop UI paradigm
 * **Open & Extensible by Design:** Every component talks over a documented, versioned WebSocket event bus (`docs/ARCHITECTURE.md`), making it easy to add new YAML rig profiles, DSP plugins, or external hardware bridges without touching core daemon code.
 * **Forward-Looking, Never Locked In:** Built to evolve toward native multi-mode digital operation, multi-rig switching, and remote shack access—100% open source under the MIT License.
 
-## Key Features (v0.7.1-beta)
+## Key Features (v0.9.0-beta)
 * **Zero Legacy Middleware:** Talks directly to transceivers over native serial CAT and streams wideband IQ from SDRs via SoapySDR, while exposing a built-in `rigctld`-compatible TCP bridge (`127.0.0.1:4532`) with live UI toggle for external apps (Nexus, OpenHamClock, QLog, WSJT-X).
 * **Hardware-Agnostic YAML Profiles (`/rigs`):** Add support for new radios or receivers by defining declarative YAML command maps—no core Python recompilation required.
-* **60 FPS Panadapter & Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio sub-waterfall with click-to-tune VFO sync, mouse-wheel tuning, mode passband overlay, peak hold, and Center/Fixed VFO tracking.
-* **Built-In Hardware Safety & Watchdogs:** Automatic PTT unkey failsafe on WebSocket disconnect, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
+* **60 FPS Panadapter & Smart Waterfall:** Real-time RF spectrum analyzer and scrolling waterfall (`50 kHz` to `2.00 MHz` span) plus a `0–3500 Hz` USB audio passband waterfall featuring one-click **🎯 Clear Slot** TX placement, `300–3000 Hz` passband curtains, 15-second UTC cycle gridlines, and decoded callsign overlays.
+* **Live POTA & SOTA Spot Pins (`plugins/pota_sota_spots.py`):** Streams live Parks on the Air and Summits on the Air spots onto the event bus and pins clickable callsign tags across the RF panadapter.
+* **Built-In Hardware Safety & TX Guardrails:** Automatic PTT unkey failsafe on WebSocket disconnect, US amateur band-edge TX guardrails (`dial + audio offset`), automatic ALC drive trim, `if_output` SDR front-end protection notices, and automatic SDR blanking during transmit.
 * **USB Audio & TX Telemetry:** Detects transceiver USB audio codecs automatically and switches meter bars between RX S-Meter (`dBm`) and TX Power/ALC/SWR.
-* **Customizable Glass Cockpit (`/ui`):** Responsive widescreen layout with selectable visual themes (*Modern Slate*, *Amber CRT*, *Steampunk Brass*, *Field Day*, *Daylight Shack*, *Field Logbook*), toggleable panel drawers, and a modular click-and-swap faceplate builder (`ui/custom.html`) featuring the vintage *Ol' Geezer's Radio* rack preset, live `RIGCTLD :4532` bridge controls, and swappable HTML5 Canvas instruments.
+* **Modular Custom Faceplate Builder (`ui/custom.html`):** Click-and-swap rack builder with selectable deck layouts (*Classic 70/30*, *3-Column Rack*, *Eyebrow + 3-Bay*, *Contest 60/40*), chassis finishes (*Dark Rack*, *Brushed Steel*, *Vintage Bakelite*), programmable Macro Banks, JSON preset export/import with auto-backup snapshots, and built-in presets including *Ol' Geezer's Radio* and *Modern Contest & DX Rack*.
 
 ### Modular Custom Faceplate Builder (`ui/custom.html`)
 ![Ol' Geezer's Radio Custom Faceplate](docs/images/ol-geezers-radio.png)
-*The default **Ol' Geezer's Radio** rack preset in `ui/custom.html` — featuring an 11-band illuminated slide-rule dial, 8-digit Nixie VFO, backlit analog sector meter, weighted flywheel, 3D chrome bat-handle toggles, click-and-swap module slots, and a built-in `RIGCTLD :4532` bridge toggle.*
+*The vintage **Ol' Geezer's Radio** rack preset in `ui/custom.html` — featuring an 11-band illuminated slide-rule dial, 8-digit Nixie VFO, backlit analog sector meter, weighted flywheel, 3D chrome bat-handle toggles, click-and-swap module slots, and a built-in `RIGCTLD :4532` bridge toggle.*
 
-## Native Two-Way Digital & CW (v0.7.1-beta)
-* **Full Two-Way FT8 Station:** 79-tone 8-GFSK TX (`ft8code`), UTC slot scheduler, dual-pane Band Activity + Replies console, 4-step Auto-Sequencer, and `Drive` ALC control.
+## Native Two-Way Digital & CW (v0.9.0-beta)
+* **Forward-Looking FT8 Cockpit (`ui/rack-plugins.js`):** Parsed **FT8 Target Cards** with green `CQ`, blue `CQ POTA/SOTA`, and gold `REPLY` badges, audio Hz pitch pills, live **Active QSO** transcript, automatic odd/even UTC slot parity, fine `0.2%–15%` USB audio `Drive` control, and a 1-click **Work** 4-step Auto-Sequencer.
 * **Native RX/TX Engines:** FT8, FT4, WSPR, 4ms Goertzel CW, Squaring-AFC BPSK31, and ATC RTTY.
-* **Direct QLog Integration:** Click any callsign to log ADIF 3.1.4 via UDP (`127.0.0.1:9876`).
+* **Direct QLog UDP & Local ADIF Backup (`plugins/qlog_logger.py`):** Automatically logs completed QSOs in ADIF 3.1.4 via UDP (`127.0.0.1:9876`) to QLog while saving a local backup log on disk.
 
 ## Digital Modes & Modularity
 WaveDeck OS keeps its core lightweight and self-contained by separating **embedded decoders** from **optional companion app bridges**:
