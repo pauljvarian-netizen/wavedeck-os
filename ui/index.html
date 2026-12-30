@@ -986,6 +986,7 @@
         if ((proto === "FT8" || proto === "FT4" || proto === "WSPR") && !spotsEnabled) return;
         if (proto === "JS8" && !js8Enabled) return;
         const box = document.getElementById("decode-box");
+        if (!box) return;
         const line = document.createElement("span");
         const escaped = (msg.data.text || "").replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
         const myCallNow = (document.getElementById("my-call")?.value || "").trim().toUpperCase();
