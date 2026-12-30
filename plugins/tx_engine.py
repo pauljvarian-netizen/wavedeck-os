@@ -244,7 +244,7 @@ async def run_plugin(ws_url: str):
                     alc_trim = max(0.50, round(alc_trim * 0.92, 3))
             if en == "modem.tx_offset":
                 tx_hz = float(ed.get("hz", tx_hz))
-                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12))))
+                gain = max(0.0005, min(0.90, float(ed.get("gain", 0.12))))
             elif en == "modem.tx_abort":
                 abort_ev.set()
                 await ws.send(json.dumps({"cmd": "RIG_ACTION", "action": "cw_abort"}))
@@ -253,7 +253,7 @@ async def run_plugin(ws_url: str):
             elif en == "modem.tx":
                 mode = str(ed.get("mode", "CW")).upper()
                 text = str(ed.get("text", "")).strip()
-                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12)) * alc_trim))
+                gain = max(0.0005, min(0.90, float(ed.get("gain", 0.12)) * alc_trim))
                 hz = float(ed.get("hz", tx_hz))
                 if not text: continue
                 if not _in_band(dial_hz + hz):
