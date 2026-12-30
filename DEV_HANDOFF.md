@@ -1,24 +1,24 @@
 WaveDeck-OS Development Handoff
 
-• Version: v0.7.1-beta
-• Repo: https://github.com
+• Version: v0.9.0-beta
+• Repo: https://github.com/pauljvarian-netizen/wavedeck-os
 • Target Hardware / Stack: Linux Mint & Windows 11, Python backend (wavedeckd.py), HTML/JS frontend (ui/), Yaesu FTdx10, SDRplay RSP1B, QLog, WSJT-X, JS8Call.
 
 Current State
 
-• Local Dev Environment: Configured VS Code with venv-host Python interpreter, AGENTS.md project/RF-safety rules committed, and local Ollama (wavedeck-coder) connected via Continue extension for quick edits/audits.
-• Audits Completed: wavedeckd.py, rigs/ftdx10.yaml, ui/index.html, and ui/custom.html audited against AGENTS.md (clean, zero private IPs/paths, bus.shutdown & dynamic host WS support verified).
-• Completed Features & Fixes (Dec 26, 2026):
-  - Synced station callsign/grid to TX macro bar on startup (ui/index.html) and fixed BPSK31/RTTY TX gain args and PipeWire/PulseAudio USB Audio CODEC analog-stereo sink routing (plugins/tx_engine.py).
-  - Completed modular click-and-swap faceplate builder (ui/custom.html) featuring the "Ol' Geezer's Radio" vintage rack preset (11-band illuminated slide-rule dial, 8-digit Nixie VFO, backlit analog sector meter, weighted flywheel, rotary selectors, 3D chrome bat-handle toggles, and persistent slot swapping), linked directly from ui/index.html ("★ Ol' Geezer").
-  - Added interactive RIGCTLD :4532 TCP bridge status/toggle modal and collapsible live CAT trace panel in ui/custom.html, plus screenshot showcase in README.md (docs/images/ol-geezers-radio.png).
-  - Optimized serial CAT polling in core/wavedeckd.py (off-loop threaded polling, input buffer flush, staggered secondary reads, 75ms VFO loop) and added FTdx10 IF Shift (IS00) and Manual Notch (BP00/BP01) write commands in rigs/ftdx10.yaml.
+• Audits Completed: All tracked core/, plugins/, ui/, scripts/, and docs/ files audited for RF safety and privacy (zero private IPs, usernames, or local paths).
+• Completed Features & Fixes (Dec 30, 2026 — Phases 4, 5 & 6):
+  - Modular Upper-Deck Layouts & Chassis Finishes (ui/custom.html, ui/faceplate-presets.js): Added Classic 70/30, 3-Column Rack, Eyebrow + 3-Bay, and Contest 60/40 + Eyebrow deck styles; Dark Rack, Brushed Steel, and Vintage Bakelite finishes; programmable 4-key/6-key Macro & App Banks (F1–F6); and JSON config export/import with automatic backup snapshots.
+  - Smart FT8 Target Cards, 4-Step Auto-Sequencer & QLog UDP (ui/rack-plugins.js): Replaced raw text-only hunting with parsed FT8 Target Cards (POTA/SOTA/Reply badges, audio Hz pitch pills, SNR, and grid), one-click Work auto-sequencing (CALL -> REPORT -> R+RPT -> RR73), and direct ADIF 3.1.4 logging to QLog via UDP.
+  - Forward-Looking Waterfall & "Find Clear Slot" (ui/rack-widgets-extra.js, ui/index.html): Added one-click "🎯 Clear Slot" TX placement (scanning 400–2800 Hz for the quietest gap), 300–3000 Hz passband curtains, 15-second UTC cycle gridlines, 1:1 dynamic canvas width scaling, and decoded FT8 callsign overlays on the audio waterfall.
+  - Live POTA/SOTA Spot Feed & RF Waterfall Pins (plugins/pota_sota_spots.py, scripts/start.sh): Streams live Parks on the Air and Summits on the Air spots onto the WebSocket bus and renders 3-lane staggered, clickable callsign tags on the RF panadapter.
+  - TX Band-Edge Guardrails & Auto-ALC Trim (plugins/tx_engine.py): Enforces US amateur band-edge limits (dial + audio offset) before keying and automatically trims audio drive if ALC exceeds threshold.
 
 Next Priorities
 
-1. Expand ui/custom.html widget catalog (7-segment LED VFO, dual-concentric RF/AF Gain knobs, RF Power control, VFO A/B swap, and live SDR waterfall module).
-2. Add a multi-preset layout manager to ui/custom.html so operators can save and switch between named faceplates (e.g., Ol' Geezer's Radio, Contest CW, Minimalist FT8).
-3. Complete remaining Windows 11 verification checks.
+1. On-air verification of the 4-step FT8 Auto-Sequencer + QLog UDP logging and POTA/SOTA spot pins.
+2. Optional PSKReporter path-confidence badges ("Can I reach them?" SNR feedback) and multi-rig profile switching.
+3. Responsive mobile/tablet remote shack layout refinements over WireGuard/Tailscale.
 
 Session Rules
 
