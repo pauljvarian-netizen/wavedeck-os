@@ -63,10 +63,11 @@
   }
 
   function logQsoToQlog(call, rstRcvd, rstSent, grid) {
-    if (!busSend || !call) return;
+    if (!busSend || !call || seq.logged) return;
+    seq.logged = true;
     busSend("PUBLISH", {
       event: "qlog.log",
-      data: { call, freq_hz: lastDialHz, mode: "FT8", rst_sent: rstSent || "-10", rst_rcvd: rstRcvd || "-10", grid: grid || "", comment: "WaveDeck OS AutoSeq" },
+      data: { call, freq_hz: lastDialHz, mode: "FT8", rst_sent: rstSent || "-10", rst_rcvd: rstRcvd || "-10", grid: /^[A-R]{2}[0-9]{2}$/i.test(grid || "") ? grid.toUpperCase() : "", comment: "WaveDeck OS AutoSeq" },
     });
     seq.logged = true;
     seq.status = `✓ Logged ${call} to QLog`;
@@ -77,7 +78,7 @@
     const me = myCall();
     if (!me) { alert("Enter your Callsign in the Plugins bar first."); return; }
     seq.active = true; seq.call = t.call;
-    seq.grid = !/^(RR73|73)$/.test(t.payload) ? t.payload : (t.grid || "");
+    seq.grid = /^[A-R]{2}[0-9]{2}$/.test(t.payload) ? t.payload : (t.grid || "");
     seq.snr = t.snr || "-10"; seq.logged = false;
     if (t.isReplyToMe && /^R?[+-]\d{2}$/.test(t.payload)) {
       const rpt = t.payload.replace(/^R/, "");

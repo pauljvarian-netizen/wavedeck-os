@@ -74,7 +74,7 @@ def build_adif_record(data: dict) -> str:
         adif_field("QSO_DATE_OFF", now.strftime("%Y%m%d")),
         adif_field("TIME_OFF", now.strftime("%H%M%S")),
     ]
-    if data.get("grid"):
+    if data.get("grid") and re.match(r"^[A-R]{2}[0-9]{2}([A-X]{2})?$", str(data["grid"]).strip(), re.I):
         fields.append(adif_field("GRIDSQUARE", str(data["grid"]).upper()))
     if data.get("comment"):
         fields.append(adif_field("COMMENT", data["comment"]))
