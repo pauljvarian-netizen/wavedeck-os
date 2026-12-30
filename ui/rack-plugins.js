@@ -112,7 +112,7 @@
       }
       notify();
     } else if (msg.event === "spot.rf" && msg.data?.call) {
-      spots.set(msg.data.call, { ...msg.data, seenAt: Date.now() }); notify();
+      spots.set(msg.data.call, { ...msg.data, seenAt: Date.now() }); window.rackRfSpots = spots; notify();
     } else if (msg.event === "qlog.logged" && msg.data?.call) {
       seq.status = `✓ QLog saved ${msg.data.call}`; notify();
     }

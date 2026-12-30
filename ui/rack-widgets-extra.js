@@ -639,6 +639,25 @@
               }
             }
           }
+          if (wantMode === "rf" && window.rackRfSpots) {
+            const now = Date.now(), spanHz = 48000, loHz = state.freqHz - spanHz / 2;
+            wrap._pins = [];
+            sCtx.font = "bold 9px monospace";
+            window.rackRfSpots.forEach((sp) => {
+              if (!sp.freq_hz || now - sp.seenAt > 120000) return;
+              const px = ((sp.freq_hz - loHz) / spanHz) * W;
+              if (px < 10 || px > W - 10) return;
+              const isSota = sp.source === "SOTA";
+              sCtx.strokeStyle = isSota ? "#38bdf8" : "#fbbf24";
+              sCtx.beginPath(); sCtx.moveTo(px, 12); sCtx.lineTo(px, sH); sCtx.stroke();
+              const tw = sCtx.measureText(sp.call).width + 6;
+              sCtx.fillStyle = isSota ? "rgba(2,132,199,0.9)" : "rgba(180,83,9,0.9)";
+              sCtx.fillRect(px - tw / 2, 1, tw, 11);
+              sCtx.fillStyle = "#fff";
+              sCtx.fillText(sp.call, px - tw / 2 + 3, 10);
+              wrap._pins.push({ x1: px - tw / 2, x2: px + tw / 2, freq_hz: sp.freq_hz });
+            });
+          }
           wfCtx.putImageData(rowImg, 0, 0);
         };
 
@@ -660,6 +679,9 @@
             if (typeof sendBus === "function") sendBus("PUBLISH", { event: "modem.tx_offset", data: { hz } });
             return;
           }
+          const clickX = ratio * specCvs.width;
+          const hit = (wrap._pins || []).find((p) => clickX >= p.x1 && clickX <= p.x2);
+          if (hit) { setFrequency(hit.freq_hz); return; }
           setFrequency(state.freqHz + Math.round(((ratio - 0.5) * 48000) / 100) * 100);
         };
         specCvs.style.cursor = wfCvs.style.cursor = "crosshair";
