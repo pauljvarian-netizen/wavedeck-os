@@ -286,8 +286,13 @@
         <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
         <button id="js8-tog" style="display:none;" onclick="toggleDecoderMode('JS8')">JS8Call: OFF</button>
       </span>
-      <button onclick="document.getElementById('decode-box').textContent=''; document.getElementById('reply-box').innerHTML='<span style=\'color:#8b949e; font-size:11px;\'>[Replies to My Call / RX Freq]\n</span>'">Clear Text</button>
+      <span style="display:flex;gap:5px;">
+        <button id="idx-cards-tog" class="active" onclick="toggleIdxPluginView()">View: Target Cards</button>
+        <button onclick="document.getElementById('decode-box').textContent=''; document.getElementById('reply-box').innerHTML='<span style=\'color:#8b949e; font-size:11px;\'>[Replies to My Call / RX Freq]\n</span>'">Clear Text</button>
+      </span>
     </div>
+    <div id="rack-plugin-mount" style="padding:4px 0;"></div>
+    <div id="classic-plugin-pane">
     <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:8px;">
       <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#3fb950; white-space:pre-wrap;"></div>
       <div id="reply-box" style="background:#080d14; border:1px solid #1f6feb88; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#ffe600; white-space:pre-wrap;"><span style="color:#8b949e; font-size:11px;">[Replies to My Call / RX Freq]
@@ -324,6 +329,7 @@
       <label title="Auto-advance FT8 QSO (CQ -> Report -> RR73 -> QLog)" style="display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px;"><input id="ft8-autoseq" type="checkbox" checked> Auto-Seq</label>
       <span id="qso-seq-badge" style="font-size:11px; padding:2px 7px; border-radius:4px; background:#0d1117; border:1px solid #30363d; color:#8b949e; font-family:ui-monospace, monospace;">QSO: IDLE</span>
       <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
+    </div>
     </div>
   </div>
 
@@ -978,6 +984,7 @@
         return;
       }
       const msg = JSON.parse(ev.data);
+      if (window.onRackBusEvent) window.onRackBusEvent(msg);
       if (msg.event === "js8.status") {
         js8Connected = !!msg.data.connected;
         document.getElementById("js8-launch").style.display = js8Connected ? "none" : "inline-block";
@@ -1819,6 +1826,32 @@ window.addEventListener("beforeunload", () => {
   window.wavedeckShutDown = true;
   if (typeof ws !== "undefined" && ws && ws.readyState <= 1) ws.close(1000, "page_nav");
 });
+</script>
+<script src="rack-plugins.js"></script>
+<script>
+(() => {
+  let cardsView = true;
+  const mountEl = document.getElementById("rack-plugin-mount");
+  const classicEl = document.getElementById("classic-plugin-pane");
+  const togBtn = document.getElementById("idx-cards-tog");
+  if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
+    const opts = {};
+    window.registerRackPluginWidgets({}, {
+      setFrequency: (hz) => sendCmd({ cmd: "SET_FREQ", freq_hz: Math.round(hz) }),
+      sendBus: (cmd, payload) => sendCmd({ cmd, ...payload }),
+      getWidgetOpt: (k, f, d) => (opts[k]?.[f] !== undefined ? opts[k][f] : d),
+      setWidgetOpt: (k, f, v) => { opts[k] = { ...(opts[k] || {}), [f]: v }; },
+    });
+    window.mountRackPluginDrawer(mountEl);
+  }
+  window.toggleIdxPluginView = () => {
+    cardsView = !cardsView;
+    if (mountEl) mountEl.style.display = cardsView ? "block" : "none";
+    if (classicEl) classicEl.style.display = cardsView ? "none" : "block";
+    if (togBtn) { togBtn.classList.toggle("active", cardsView); togBtn.textContent = cardsView ? "View: Target Cards" : "View: Classic Text"; }
+  };
+  if (classicEl) classicEl.style.display = "none";
+})();
 </script>
 </body>
 </html>
