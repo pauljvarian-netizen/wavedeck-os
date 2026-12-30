@@ -219,8 +219,17 @@ HAM_BANDS = [
 def _in_band(rf_hz: float) -> bool:
     return any(lo <= rf_hz <= hi for lo, hi in HAM_BANDS)
 
+HAM_BANDS = [
+    (1_800_200, 1_999_800), (3_500_200, 3_999_800), (5_330_500, 5_404_800),
+    (7_000_200, 7_299_800), (10_100_200, 10_149_800), (14_000_200, 14_349_800),
+    (18_068_200, 18_167_800), (21_000_200, 21_449_800), (24_890_200, 24_989_800),
+    (28_000_200, 29_699_800), (50_000_200, 53_999_800), (144_000_200, 147_999_800),
+]
+_in_band = lambda rf_hz: any(lo <= rf_hz <= hi for lo, hi in HAM_BANDS)
+
 async def run_plugin(ws_url: str):
     tx_hz, abort_ev, tx_task = 1500.0, asyncio.Event(), None
+    dial_hz, alc_trim, is_tx = 14_074_000.0, 1.0, False
     dial_hz, alc_trim, is_tx = 14_074_000.0, 1.0, False
     async with websockets.connect(ws_url) as ws:
         log.info(f"Connected to {ws_url} — Unified TX Engine ready (CW / PSK31 / RTTY / JS8)")
