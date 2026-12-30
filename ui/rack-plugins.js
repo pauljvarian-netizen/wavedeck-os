@@ -5,6 +5,16 @@
   const replies = [];
   const spots = new Map();
   const targets = new Map();
+  let qsoLog = [];
+  const hzToBand = (hz) => {
+    const m = hz / 1e6;
+    if (m >= 1.8 && m <= 2.0) return "160m"; if (m >= 3.5 && m <= 4.0) return "80m";
+    if (m >= 5.3 && m <= 5.41) return "60m"; if (m >= 7.0 && m <= 7.3) return "40m";
+    if (m >= 10.1 && m <= 10.15) return "30m"; if (m >= 14.0 && m <= 14.35) return "20m";
+    if (m >= 18.06 && m <= 18.17) return "17m"; if (m >= 21.0 && m <= 21.45) return "15m";
+    if (m >= 24.89 && m <= 24.99) return "12m"; if (m >= 28.0 && m <= 29.7) return "10m";
+    return m >= 50 ? "6m" : "20m";
+  };
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => fn());
 
@@ -116,10 +126,40 @@
       notify();
     } else if (msg.event === "spot.rf" && msg.data?.call) {
       spots.set(msg.data.call, { ...msg.data, seenAt: Date.now() }); window.rackRfSpots = spots; notify();
+    } else if (msg.event === "qlog.history" && Array.isArray(msg.data?.records)) {
+      qsoLog = msg.data.records; notify();
     } else if (msg.event === "qlog.logged" && msg.data?.call) {
-      seq.status = `✓ QLog saved ${msg.data.call}`; notify();
+      if (Array.isArray(msg.data.records)) qsoLog = msg.data.records;
+      seq.status = `✓ Logged ${msg.data.call}`; notify();
     }
   };
+
+  function renderLogbook(box) {
+    const grids = new Set(qsoLog.map((q) => (q.gridsquare || "").slice(0, 4)).filter(Boolean));
+    const bands = new Set(qsoLog.map((q) => q.band).filter(Boolean));
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #1e293b;font-size:11px;">
+      <span style="color:#38bdf8;"><strong>${qsoLog.length}</strong> QSOs • <strong>${grids.size}</strong> Grids • <strong>${bands.size}</strong> Bands</span>
+      <button id="rpExportAdi" class="cockpit-btn" style="padding:2px 7px;font-size:10px;">⬇ Export .ADI</button>
+    </div>`;
+    const expBtn = box.querySelector("#rpExportAdi");
+    if (expBtn) expBtn.onclick = () => {
+      const adi = "<ADIF_VER:5>3.1.4 <PROGRAMID:11>WaveDeck-OS <EOH>\n" + qsoLog.map((q) =>
+        Object.entries(q).map(([k, v]) => `<${k.toUpperCase()}:${String(v).length}>${v}`).join(" ") + " <EOR>"
+      ).join("\n") + "\n";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([adi], { type: "text/plain" }));
+      a.download = `wavedeck_log_${new Date().toISOString().slice(0, 10)}.adi`;
+      a.click();
+    };
+    if (!qsoLog.length) { box.innerHTML += `<div style="color:#64748b;padding:6px;">No contacts logged yet. Complete a QSO or click Log on any card.</div>`; return; }
+    qsoLog.slice().reverse().slice(0, 40).forEach((q) => {
+      const r = document.createElement("div");
+      r.style.cssText = "display:flex;justify-content:space-between;padding:3px 4px;border-bottom:1px solid #0f172a;font-size:11px;";
+      const dt = q.qso_date ? `${q.qso_date.slice(4,6)}/${q.qso_date.slice(6,8)} ${(q.time_on||"").slice(0,4)}Z` : "";
+      r.innerHTML = `<span><strong style="color:#4ade80;">${q.call}</strong> <span style="color:#94a3b8;">${q.band||""} ${q.mode||""}</span></span><span style="color:#38bdf8;">${q.gridsquare||""}</span><span style="color:#cbd5e1;">${q.rst_sent||""}/${q.rst_rcvd||""}</span><span style="color:#64748b;">${dt}</span>`;
+      box.appendChild(r);
+    });
+  }
 
   function renderTargetCards(box) {
     box.innerHTML = "";
@@ -136,9 +176,15 @@
       const card = document.createElement("div");
       const activeWork = seq.active && seq.call === t.call;
       card.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;margin-bottom:4px;border-radius:4px;border:1px solid ${t.isReplyToMe ? "#eab308" : activeWork ? "#22c55e" : "#1e293b"};background:${t.isReplyToMe ? "rgba(234,179,8,0.12)" : "#0b1220"};`;
-      const badge = t.isReplyToMe ? `<span style="background:#eab308;color:#000;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">REPLY</span>`
+      const curBand = hzToBand(lastDialHz);
+      const isB4 = qsoLog.some((q) => q.call === t.call && (!q.band || q.band.toLowerCase() === curBand));
+      const g4 = (t.grid || "").slice(0, 4);
+      const isNewGrid = Boolean(g4 && /^[A-R]{2}[0-9]{2}$/.test(g4) && !qsoLog.some((q) => (q.gridsquare || "").startsWith(g4)));
+      const b4Tag = isB4 ? `<span style="background:#334155;color:#cbd5e1;padding:0 4px;border-radius:3px;font-size:9px;">B4</span>` : "";
+      const ngTag = isNewGrid ? `<span style="background:#7c3aed;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">NEW GRID</span>` : "";
+      const badge = (t.isReplyToMe ? `<span style="background:#eab308;color:#000;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">REPLY</span>`
         : t.tag ? `<span style="background:#0284c7;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">CQ ${t.tag}</span>`
-        : t.to === "CQ" ? `<span style="background:#16a34a;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">CQ</span>` : "";
+        : t.to === "CQ" ? `<span style="background:#16a34a;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">CQ</span>` : "") + b4Tag + ngTag;
       const info = document.createElement("div");
       info.style.cssText = "display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;";
       const hzTag = t.audHz ? `<span style="color:#64748b;font-size:10px;">${t.audHz}Hz</span>` : "";
@@ -240,6 +286,7 @@
           <button data-flt="ALL" class="cockpit-btn" style="padding:3px 8px;">All Text</button>
           <button data-flt="JS8" class="cockpit-btn" style="padding:3px 8px;">JS8</button>
           <button data-flt="CW" class="cockpit-btn" style="padding:3px 8px;">CW</button>
+          <button data-flt="LOG" class="cockpit-btn" style="padding:3px 8px;">Logbook</button>
         </div>
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
           <input id="rpMyCall" type="text" placeholder="My Call" maxlength="10" style="width:76px;background:#020617;color:#fde047;border:1px solid #475569;border-radius:4px;padding:3px 6px;font:11px ui-monospace,monospace;text-transform:uppercase;"/>
@@ -299,11 +346,13 @@
       const sync = () => {
         stEl.textContent = seq.status;
         if (curFlt === "CARDS") renderTargetCards(leftBox);
+        else if (curFlt === "LOG") renderLogbook(leftBox);
         else renderLines(leftBox, feed.filter((x) => curFlt === "ALL" || x.proto === curFlt).slice(-35), `Listening (${curFlt})...`);
         renderLines(repBox, replies.slice(-15), "[Replies to My Call]");
         renderSpots(spotBox, (hz) => setFrequency(hz));
       };
       listeners.add(sync);
+      if (busSend) busSend("PUBLISH", { event: "qlog.fetch", data: {} });
       sync();
     };
   };

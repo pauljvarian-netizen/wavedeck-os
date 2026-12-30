@@ -81,15 +81,36 @@ def build_adif_record(data: dict) -> str:
 
     return "<ADIF_VER:5>3.1.4 <EOH>\n" + " ".join(fields) + " <EOR>\n"
 
+import os, re
+ADI_PATH = os.path.join("logs", "wavedeck_qso.adi")
+
+def load_adi_records() -> list[dict]:
+    if not os.path.exists(ADI_PATH):
+        return []
+    recs = []
+    with open(ADI_PATH, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            if "<CALL:" not in line:
+                continue
+            row = {k.lower(): v for k, v in re.findall(r"<([A-Z0-9_]+):\d+>([^<]+)", line)}
+            if row.get("call"):
+                recs.append({k: v.strip() for k, v in row.items()})
+    return recs
+
 async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     async with websockets.connect(ws_url) as ws:
-        log.info(f"Connected to {ws_url} — forwarding QSOs via UDP ADIF to {udp_host}:{udp_port}")
+        log.info(f"Connected to {ws_url} — Native ADIF Logbook + UDP bridge ready")
+        await ws.send(json.dumps({"cmd": "PUBLISH", "event": "qlog.history", "data": {"records": load_adi_records()}}))
         async for raw in ws:
             if not isinstance(raw, str):
                 continue
             ev = json.loads(raw)
-            if ev.get("event") != "qlog.log":
+            en = ev.get("event")
+            if en == "qlog.fetch":
+                await ws.send(json.dumps({"cmd": "PUBLISH", "event": "qlog.history", "data": {"records": load_adi_records()}}))
+                continue
+            if en != "qlog.log":
                 continue
             data = ev.get("data") or {}
             call = str(data.get("call", "")).strip().upper()
@@ -98,16 +119,18 @@ async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
 
             adif_payload = build_adif_record(data)
             sock.sendto(adif_payload.encode("utf-8"), (udp_host, udp_port))
-            import os
             os.makedirs("logs", exist_ok=True)
-            with open("logs/wavedeck_qso.adi", "a", encoding="utf-8") as af:
+            need_hdr = not os.path.exists(ADI_PATH)
+            with open(ADI_PATH, "a", encoding="utf-8") as af:
+                if need_hdr:
+                    af.write("<ADIF_VER:5>3.1.4 <PROGRAMID:11>WaveDeck-OS <EOH>\n")
                 af.write(adif_payload.splitlines()[-1] + "\n")
             log.info(f"Logged to QLog: {adif_payload.splitlines()[-1]}")
 
             await ws.send(json.dumps({
                 "cmd": "PUBLISH",
                 "event": "qlog.logged",
-                "data": {"call": call, "adif": adif_payload.splitlines()[-1]},
+                "data": {"call": call, "adif": adif_payload.splitlines()[-1], "records": load_adi_records()},
             }))
 
 async def run_forever(ws_url: str, udp_host: str, udp_port: int) -> None:
