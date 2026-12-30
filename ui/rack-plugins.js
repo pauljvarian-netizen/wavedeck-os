@@ -138,7 +138,8 @@
         : t.tag ? `<span style="background:#0284c7;color:#fff;font-weight:700;padding:0 4px;border-radius:3px;font-size:9px;">${t.tag}</span>` : "";
       const info = document.createElement("div");
       info.style.cssText = "display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;";
-      info.innerHTML = `<strong style="color:${t.isReplyToMe ? "#fde047" : "#38bdf8"};">${t.call}</strong>${badge}<span style="color:#94a3b8;">${t.grid || t.payload}</span><span style="color:#4ade80;">${t.snr ? t.snr + "dB" : ""}</span>`;
+      const hzTag = t.audHz ? `<span style="color:#64748b;font-size:10px;">${t.audHz}Hz</span>` : "";
+      info.innerHTML = `<strong style="color:${t.isReplyToMe ? "#fde047" : "#38bdf8"};">${t.call}</strong>${badge}<span style="color:#94a3b8;">${t.grid || t.payload}</span><span style="color:#4ade80;">${t.snr ? t.snr + "dB" : ""}</span>${hzTag}`;
       const btns = document.createElement("div");
       btns.style.cssText = "display:flex;gap:4px;";
       const bWork = document.createElement("button");
