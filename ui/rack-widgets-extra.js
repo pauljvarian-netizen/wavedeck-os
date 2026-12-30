@@ -597,6 +597,11 @@
 
         const drawFrame = (bins) => {
           if (!bins || !bins.length) return;
+          const cw = Math.round(specCvs.clientWidth || 0);
+          if (cw > 120 && Math.abs(specCvs.width - cw) > 4) {
+            specCvs.width = cw;
+            wfCvs.width = cw;
+          }
           const W = specCvs.width, sH = specCvs.height, wH = wfCvs.height;
           const sCtx = specCvs.getContext("2d");
           sCtx.fillStyle = "#020617";
