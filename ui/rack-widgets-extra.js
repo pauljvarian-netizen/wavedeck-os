@@ -537,7 +537,7 @@
       group: "informative",
       create(container) {
         const wrap = document.createElement("div");
-        wrap.style.cssText = "width:100%;height:100%;min-height:178px;background:#05080f;border:1px solid #334155;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;";
+        wrap.style.cssText = "width:100%;height:100%;min-height:310px;background:#05080f;border:1px solid #334155;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;";
 
         const hdr = document.createElement("div");
         hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:4px;font:700 10px monospace;color:#94a3b8;";
@@ -561,11 +561,12 @@
         srcSel.onchange = () => setWidgetOpt("waterfall_scope", "source", srcSel.value);
         const clearBtn = document.createElement("button");
         clearBtn.className = "cockpit-btn";
-        clearBtn.style.cssText = "font-size:10px;padding:1px 6px;display:none;";
+        clearBtn.style.cssText = "font-size:10px;padding:2px 7px;display:inline-flex;";
         clearBtn.textContent = "🎯 Clear Slot";
         clearBtn.title = "Scan 400–2800 Hz audio passband and snap TX offset to quietest gap";
         clearBtn.onclick = (e) => {
           e.stopPropagation();
+          if (getWidgetOpt("waterfall_scope", "source", "rf") !== "audio") setWidgetOpt("waterfall_scope", "source", "audio");
           const bins = state.lastAudFft;
           if (!bins || !bins.length) return;
           const hzPerBin = 3500 / bins.length;
@@ -583,12 +584,12 @@
         hdr.append(title, rightCtrls);
 
         const specCvs = document.createElement("canvas");
-        specCvs.width = 480; specCvs.height = 46;
-        specCvs.style.cssText = "width:100%;height:46px;background:#020617;border-radius:3px 3px 0 0;display:block;";
+        specCvs.width = 640; specCvs.height = 68;
+        specCvs.style.cssText = "width:100%;height:68px;background:#020617;border-radius:3px 3px 0 0;display:block;";
 
         const wfCvs = document.createElement("canvas");
-        wfCvs.width = 480; wfCvs.height = 104;
-        wfCvs.style.cssText = "width:100%;height:104px;background:#020617;border-radius:0 0 3px 3px;display:block;";
+        wfCvs.width = 640; wfCvs.height = 210;
+        wfCvs.style.cssText = "width:100%;height:210px;background:#020617;border-radius:0 0 3px 3px;display:block;";
         const wfCtx = wfCvs.getContext("2d");
 
         wrap.append(hdr, specCvs, wfCvs);
@@ -642,7 +643,7 @@
           if (wantMode === "rf" && window.rackRfSpots) {
             const now = Date.now(), spanHz = 48000, loHz = state.freqHz - spanHz / 2;
             wrap._pins = [];
-            sCtx.font = "bold 9px monospace";
+            sCtx.font = "bold 11px monospace";
             window.rackRfSpots.forEach((sp) => {
               if (!sp.freq_hz || now - sp.seenAt > 120000) return;
               const px = ((sp.freq_hz - loHz) / spanHz) * W;
@@ -696,7 +697,7 @@
           const want = getWidgetOpt("waterfall_scope", "source", "rf");
           refSel.value = String(getWidgetOpt("waterfall_scope", "floorDb", -125));
           srcSel.value = want;
-          clearBtn.style.display = want === "audio" ? "inline-flex" : "none";
+          clearBtn.style.display = "inline-flex";
           title.textContent = want === "audio" ? `AUDIO PASSBAND • TX ${state.txAudioHz || 1500}Hz` : "RF SPECTRUM & WATERFALL";
           const cached = want === "audio" ? state.lastAudFft : state.lastRfFft;
           if (cached) drawFrame(cached);
