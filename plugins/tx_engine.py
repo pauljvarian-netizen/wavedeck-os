@@ -209,13 +209,30 @@ async def play_audio_tx(ws, samples: np.ndarray, abort_ev: asyncio.Event):
         await asyncio.sleep(0.25)
         await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.tx_state", "data": {"tx": False}}))
 
+HAM_BANDS = [
+    (1_800_200, 1_999_800), (3_500_200, 3_999_800), (5_330_500, 5_404_800),
+    (7_000_200, 7_299_800), (10_100_200, 10_149_800), (14_000_200, 14_349_800),
+    (18_068_200, 18_167_800), (21_000_200, 21_449_800), (24_890_200, 24_989_800),
+    (28_000_200, 29_699_800), (50_000_200, 53_999_800), (144_000_200, 147_999_800),
+]
+
+def _in_band(rf_hz: float) -> bool:
+    return any(lo <= rf_hz <= hi for lo, hi in HAM_BANDS)
+
 async def run_plugin(ws_url: str):
     tx_hz, abort_ev, tx_task = 1500.0, asyncio.Event(), None
+    dial_hz, alc_trim, is_tx = 14_074_000.0, 1.0, False
     async with websockets.connect(ws_url) as ws:
         log.info(f"Connected to {ws_url} — Unified TX Engine ready (CW / PSK31 / RTTY / JS8)")
         async for raw in ws:
             if not isinstance(raw, str): continue
             ev = json.loads(raw); en = ev.get("event", ""); ed = ev.get("data") or {}
+            if en == "rig.state":
+                dial_hz = float(ed.get("freq_hz", dial_hz))
+                is_tx = bool(ed.get("tx", is_tx))
+                alc = float((ed.get("meters") or {}).get("alc", 0))
+                if is_tx and alc > 35:
+                    alc_trim = max(0.50, round(alc_trim * 0.92, 3))
             if en == "modem.tx_offset":
                 tx_hz = float(ed.get("hz", tx_hz))
                 gain = max(0.005, min(0.90, float(ed.get("gain", 0.12))))
@@ -227,9 +244,14 @@ async def run_plugin(ws_url: str):
             elif en == "modem.tx":
                 mode = str(ed.get("mode", "CW")).upper()
                 text = str(ed.get("text", "")).strip()
-                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12))))
+                gain = max(0.005, min(0.90, float(ed.get("gain", 0.12)) * alc_trim))
                 hz = float(ed.get("hz", tx_hz))
                 if not text: continue
+                if not _in_band(dial_hz + hz):
+                    msg_warn = f"[TX GUARD] Blocked out-of-band TX at {(dial_hz + hz)/1e6:.5f} MHz"
+                    log.warning(msg_warn)
+                    await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": f"\n{msg_warn}\n"}}))
+                    continue
                 await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode", "data": {"protocol": mode, "text": f"\n[{mode} TX] {text}\n"}}))
                 if mode == "JS8":
                     await ws.send(json.dumps({"cmd": "PUBLISH", "event": "js8.tx", "data": {"text": text}}))
