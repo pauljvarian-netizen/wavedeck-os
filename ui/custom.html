@@ -287,6 +287,22 @@
       --chassis-bot-b: #090d16;
       --bevel-light: #38bdf8;
     }
+    body.finish-brushed-steel {
+      --chassis-top-a: #cbd5e1;
+      --chassis-top-b: #94a3b8;
+      --chassis-bot-a: #64748b;
+      --chassis-bot-b: #475569;
+      --bevel-light: #f8fafc;
+      --bevel-dark: #1e293b;
+    }
+    body.finish-vintage-bakelite {
+      --chassis-top-a: #5c3a21;
+      --chassis-top-b: #3e2412;
+      --chassis-bot-a: #2d180b;
+      --chassis-bot-b: #1c0e06;
+      --bevel-light: #d97706;
+      --bevel-dark: #120803;
+    }
   </style>
   <script src="faceplate-presets.js"></script>
   <script src="rack-widgets-extra.js"></script>
@@ -305,6 +321,11 @@
         <a href="index.html" class="cockpit-btn">◀ Main Screen</a>
         <select id="presetSelect" class="cockpit-btn" title="Switch Faceplate Preset"></select>
         <button id="btnCustomize" class="cockpit-btn">⚙ Edit Rack</button>
+        <select id="finishSelect" class="cockpit-btn" style="display:none;" title="Chassis Finish (User Presets)">
+          <option value="dark-rack">Finish: Dark Rack</option>
+          <option value="brushed-steel">Finish: Brushed Steel</option>
+          <option value="vintage-bakelite">Finish: Vintage Bakelite</option>
+        </select>
         <button id="btnSavePreset" class="cockpit-btn" style="display:none;">💾 Save</button>
         <button id="btnSaveAsPreset" class="cockpit-btn" style="display:none;">＋ Save As</button>
         <button id="btnResetLayout" class="cockpit-btn" style="display:none;">↺ Reset</button>
@@ -1597,7 +1618,11 @@
   }
 
   function applyPresetChrome() {
-    document.body.classList.toggle("finish-dark-rack", activePreset.finish === "dark-rack");
+    const fin = activePreset.finish || "dark-rack";
+    document.body.classList.remove("finish-dark-rack", "finish-brushed-steel", "finish-vintage-bakelite");
+    if (["dark-rack", "brushed-steel", "vintage-bakelite"].includes(fin)) {
+      document.body.classList.add(`finish-${fin}`);
+    }
     const badge = document.getElementById("radioBadge");
     if (badge) badge.textContent = activePreset.badge || `🎛️  ${activePreset.name.toUpperCase()}  🎛️`;
     const sel = document.getElementById("presetSelect");
@@ -1612,6 +1637,17 @@
       sel.value = activePreset.id;
     }
     const ed = state.editMode;
+    const finSel = document.getElementById("finishSelect");
+    if (finSel) {
+      finSel.style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
+      finSel.value = ["dark-rack", "brushed-steel", "vintage-bakelite"].includes(fin) ? fin : "dark-rack";
+      finSel.onchange = (e) => {
+        if (activePreset.builtin) return;
+        activePreset.finish = e.target.value;
+        saveLayout();
+        applyPresetChrome();
+      };
+    }
     document.getElementById("btnSavePreset").style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
     document.getElementById("btnSaveAsPreset").style.display = ed ? "inline-flex" : "none";
     document.getElementById("btnResetLayout").style.display = ed && activePreset.builtin ? "inline-flex" : "none";

@@ -509,5 +509,63 @@
         };
       },
     };
+
+    catalog.macro_bank = {
+      title: "Station Macro & App Bank",
+      desc: "4 programmable keys for QSY+Mode macros, CAT actions, or App/URL launchers",
+      zone: "apron",
+      group: "commands",
+      create(container) {
+        const defaults = [
+          { label: "20m FT8", type: "qsy", val: "14074000,DATA-U" },
+          { label: "40m CW",  type: "qsy", val: "7030000,CW-U" },
+          { label: "ATU TUNE", type: "cat", val: "atu_tune" },
+          { label: "PSK MAP", type: "url", val: "https://pskreporter.info" },
+        ];
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:5px;padding:6px;background:#0b111c;border:1px solid #334155;border-radius:6px;width:168px;height:98px;align-items:center;box-sizing:border-box;";
+        container.appendChild(wrap);
+
+        const runMacro = (m) => {
+          if (!m || !m.val) return;
+          if (m.type === "qsy") {
+            const [hzStr, mode] = m.val.split(",").map((s) => s.trim());
+            const hz = Number(hzStr);
+            if (!Number.isNaN(hz) && hz > 0) setFrequency(hz);
+            if (mode) setMode(mode);
+          } else if (m.type === "cat") {
+            rigAction(m.val.trim());
+          } else if (m.type === "url") {
+            window.open(m.val.trim(), "_blank", "noopener,noreferrer");
+          }
+        };
+
+        return () => {
+          const list = getWidgetOpt("macro_bank", "buttons", defaults);
+          wrap.innerHTML = "";
+          list.slice(0, 4).forEach((item, idx) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "cockpit-btn";
+            b.style.cssText = "justify-content:center;padding:6px 4px;font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+            b.textContent = state.editMode ? `✎ ${item.label}` : item.label;
+            b.title = state.editMode ? "Click to configure macro key" : `${item.type.toUpperCase()}: ${item.val}`;
+            b.onclick = (e) => {
+              e.stopPropagation();
+              if (!state.editMode) { runMacro(item); return; }
+              const nextLbl = prompt("Button Label (max 10 chars):", item.label);
+              if (nextLbl === null) return;
+              const nextType = (prompt("Action Type: qsy | cat | url", item.type) || item.type).trim().toLowerCase();
+              const hint = nextType === "qsy" ? "14074000,DATA-U" : nextType === "cat" ? "atu_tune" : "https://pskreporter.info";
+              const nextVal = prompt(`Target Value (${hint}):`, item.val);
+              if (nextVal === null) return;
+              const updated = list.map((x, i) => i === idx ? { label: (nextLbl.trim() || item.label).slice(0, 10), type: nextType, val: nextVal.trim() } : x);
+              setWidgetOpt("macro_bank", "buttons", updated);
+            };
+            wrap.appendChild(b);
+          });
+        };
+      },
+    };
   };
 })();
