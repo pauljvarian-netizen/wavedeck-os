@@ -288,22 +288,7 @@
       </span>
     </div>
     <div id="rack-plugin-mount" style="padding:4px 0;"></div>
-<script src="rack-plugins.js"></script>
-<script>
-(() => {
-  const mountEl = document.getElementById("rack-plugin-mount");
-  if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
-    const opts = {};
-    window.registerRackPluginWidgets({}, {
-      setFrequency: (hz) => { if (typeof sendCmd === "function") sendCmd({ cmd: "SET_FREQ", freq_hz: Math.round(hz) }); },
-      sendBus: (cmd, payload) => { if (typeof sendCmd === "function") sendCmd({ cmd, ...payload }); },
-      getWidgetOpt: (k, f, d) => (opts[k]?.[f] !== undefined ? opts[k][f] : d),
-      setWidgetOpt: (k, f, v) => { opts[k] = { ...(opts[k] || {}), [f]: v }; },
-    });
-    window.mountRackPluginDrawer(mountEl);
-  }
-})();
-</script>
+
   </div>
 
   </div>
@@ -517,9 +502,9 @@
       return currentMode.startsWith("CW") ? "CW" : "FT8";
     }
     function fillTxMacro(kind) {
-      const my = (document.getElementById("my-call").value || "N0CALL").trim().toUpperCase();
-      const grid = (document.getElementById("my-grid").value || "FN31").trim().toUpperCase().slice(0, 4);
-      const dx = (document.getElementById("qlog-call").value || "DX").trim().toUpperCase();
+      const my = ((document.getElementById("rpMyCall") || {}).value || "N0CALL").trim().toUpperCase();
+      const grid = ((document.getElementById("rpMyGrid") || {}).value || "FN31").trim().toUpperCase().slice(0, 4);
+      const dx = ((document.getElementById("qlog-call") || {}).value || "DX").trim().toUpperCase();
       const proto = activeTxProtocol();
       const inp = document.getElementById("js8-tx-input");
       if (proto === "FT8") {
@@ -584,7 +569,7 @@
       else { const tgt = txt.split(/\s+/)[0]; if (tgt) setQsoSeqStatus(`QSO ${tgt} ? 1/4 Call`, true); }
     }
     function selectCallForLog(call, proto) {
-      document.getElementById("qlog-call").value = call;
+      (document.getElementById("qlog-call") || {}).value = call;
       const modeSel = document.getElementById("qlog-mode");
       if ([...modeSel.options].some(o => o.value === proto)) modeSel.value = proto;
       const isReport = (proto === "FT8" || proto === "FT4" || proto === "WSPR" || proto === "JS8");
@@ -605,7 +590,7 @@
       }
     }
     function sendQlogEntry() {
-      const call = document.getElementById("qlog-call").value.trim().toUpperCase();
+      const call = (document.getElementById("qlog-call") || {}).value.trim().toUpperCase();
       if (!call) return;
       sendCmd({
         cmd: "PUBLISH",
@@ -619,7 +604,7 @@
           grid: document.getElementById("qlog-grid").value.trim().toUpperCase(),
         }
       });
-      document.getElementById("qlog-call").value = "";
+      (document.getElementById("qlog-call") || {}).value = "";
     }
 
     const specCanvas = document.getElementById("spec-canvas");
@@ -981,8 +966,8 @@
       if (msg.event === "setup.info") { populateSetupModal(msg.data); return; }
       if (msg.event === "setup.saved") {
         const c = msg.data.config || {};
-        if (c.callsign) { document.getElementById("my-call").value = c.callsign; localStorage.setItem("wavedeck_mycall", c.callsign); }
-        if (c.grid) { document.getElementById("my-grid").value = c.grid; localStorage.setItem("wavedeck_mygrid", c.grid); }
+        if (c.callsign) { (document.getElementById("rpMyCall") || {}).value = c.callsign; localStorage.setItem("wavedeck_mycall", c.callsign); }
+        if (c.grid) { (document.getElementById("rpMyGrid") || {}).value = c.grid; localStorage.setItem("wavedeck_mygrid", c.grid); }
         document.getElementById("set-status").textContent = "Saved & applied! (Restart WaveDeck OS if you changed serial port or SDR driver.)";
         setTimeout(() => closeSetupModal(), 900);
         return;
@@ -1250,9 +1235,9 @@
       const el = document.getElementById(id);
       if (el) el.style.display = show ? "" : "none";
     }
-    const sc = localStorage.getItem("wavedeck_mycall"); if (sc) document.getElementById("my-call").value = sc;
+    const sc = localStorage.getItem("wavedeck_mycall"); if (sc) (document.getElementById("rpMyCall") || {}).value = sc;
     loadModeTxDrive();
-    const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) document.getElementById("my-grid").value = sg;
+    const sg = localStorage.getItem("wavedeck_mygrid"); if (sg) (document.getElementById("rpMyGrid") || {}).value = sg;
     const savedTheme = localStorage.getItem("wavedeck_theme");
     if (savedTheme) {
       document.getElementById("theme-select").value = savedTheme;
@@ -1472,12 +1457,12 @@ function populateSetupModal(info) {
   portSel.innerHTML = portOpts.join("");
   portSel.value = cfg.serial_port || "";
   document.getElementById("set-sdr").value = cfg.sdr_driver || "sdrplay";
-  document.getElementById("set-call").value = (cfg.callsign && cfg.callsign !== "N0CALL") ? cfg.callsign : (document.getElementById("my-call").value || "N0CALL");
-  document.getElementById("set-grid").value = (cfg.grid && cfg.grid !== "FN31") ? cfg.grid : (document.getElementById("my-grid").value || "FN31");
-  if (cfg.callsign && cfg.callsign !== "N0CALL") { document.getElementById("my-call").value = cfg.callsign; localStorage.setItem("wavedeck_mycall", cfg.callsign); }
-  if (cfg.grid) { document.getElementById("my-grid").value = cfg.grid; localStorage.setItem("wavedeck_mygrid", cfg.grid); }
+  document.getElementById("set-call").value = (cfg.callsign && cfg.callsign !== "N0CALL") ? cfg.callsign : ((document.getElementById("rpMyCall") || {}).value || "N0CALL");
+  document.getElementById("set-grid").value = (cfg.grid && cfg.grid !== "FN31") ? cfg.grid : ((document.getElementById("rpMyGrid") || {}).value || "FN31");
+  if (cfg.callsign && cfg.callsign !== "N0CALL") { (document.getElementById("rpMyCall") || {}).value = cfg.callsign; localStorage.setItem("wavedeck_mycall", cfg.callsign); }
+  if (cfg.grid) { (document.getElementById("rpMyGrid") || {}).value = cfg.grid; localStorage.setItem("wavedeck_mygrid", cfg.grid); }
   document.getElementById("set-rigctld").checked = cfg.rigctld_enabled !== false;
-  if (!info.configured && (document.getElementById("my-call").value || "N0CALL") === "N0CALL") {
+  if (!info.configured && ((document.getElementById("rpMyCall") || {}).value || "N0CALL") === "N0CALL") {
     document.getElementById("setup-modal").style.display = "flex";
   }
 }
@@ -1801,5 +1786,21 @@ window.addEventListener("beforeunload", () => {
 });
 </script>
 
+<script src="rack-plugins.js"></script>
+<script>
+(() => {
+  const mountEl = document.getElementById("rack-plugin-mount");
+  if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
+    const opts = {};
+    window.registerRackPluginWidgets({}, {
+      setFrequency: (hz) => sendCmd({ cmd: "SET_FREQ", freq_hz: Math.round(hz) }),
+      sendBus: (cmd, payload) => sendCmd({ cmd, ...payload }),
+      getWidgetOpt: (k, f, d) => (opts[k]?.[f] !== undefined ? opts[k][f] : d),
+      setWidgetOpt: (k, f, v) => { opts[k] = { ...(opts[k] || {}), [f]: v }; },
+    });
+    window.mountRackPluginDrawer(mountEl);
+  }
+})();
+</script>
 </body>
 </html>
