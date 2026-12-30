@@ -97,17 +97,18 @@
   function advanceSequencer(p) {
     if (!seq.active || !seq.auto || p.call !== seq.call || !p.isReplyToMe) return;
     const me = myCall(), pay = p.payload;
-    if (!/^(RR73|73)$/.test(pay)) {
+    if (/^[A-R]{2}[0-9]{2}$/.test(pay) && pay !== "RR73") {
       seq.grid = pay; seq.stage = "REPORT"; transmitStage(`${p.call} ${me} ${fmtSnr(p.snr)}`, "REPORT");
     } else if (/^[+-]\d{2}$/.test(pay)) {
-      seq.snr = pay; seq.stage = "R_REPORT"; transmitStage(`${p.call} ${me} R${p.snr}`, "R+RPT");
+      seq.snr = pay; seq.stage = "R_REPORT"; transmitStage(`${p.call} ${me} R${fmtSnr(p.snr)}`, "R+RPT");
     } else if (/^R[+-]\d{2}$/.test(pay)) {
       seq.snr = pay.slice(1); seq.stage = "RR73"; transmitStage(`${p.call} ${me} RR73`, "RR73");
       if (!seq.logged) logQsoToQlog(p.call, seq.snr, p.snr, seq.grid);
+      seq.active = false;
     } else if (pay === "RR73" || pay === "73") {
-      if (!seq.logged) logQsoToQlog(p.call, seq.snr, seq.snr, seq.grid);
+      if (!seq.logged) logQsoToQlog(p.call, seq.snr, p.snr, seq.grid);
+      transmitStage(`${p.call} ${me} 73`, "73");
       seq.active = false; seq.stage = "DONE";
-      if (busSend) busSend("PUBLISH", { event: "modem.tx_abort", data: {} });
     }
   }
 
