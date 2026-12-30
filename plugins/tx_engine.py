@@ -287,9 +287,13 @@ async def run_plugin(ws_url: str):
                     cycles = int(ed.get("repeat", 5))
                     async def ft8_tx_seq(msg_txt=text, tone_hz=hz, max_c=cycles, drv=gain):
                         wav = synth_ft8(msg_txt, tone_hz, drv)
+                        now0 = time.time()
+                        rem0 = now0 % 15.0
+                        slot0 = int(now0 // 15)
+                        first_slot = slot0 if rem0 <= 5.5 else (slot0 + 1)
                         for c in range(1, max_c + 1):
-                            rem = time.time() % 15.0
-                            wait_s = 0.05 if rem <= 3.8 else (15.0 - rem)
+                            target_slot = first_slot + (c - 1) * 2
+                            wait_s = max(0.05, (target_slot * 15.0) - time.time())
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
                                 "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
                             try:
@@ -300,12 +304,6 @@ async def run_plugin(ws_url: str):
                             await play_audio_tx(ws, wav, abort_ev)
                             if abort_ev.is_set() or c == max_c:
                                 break
-                            # Wait through the opposite 15s RX slot before repeating
-                            try:
-                                await asyncio.wait_for(abort_ev.wait(), timeout=15.0)
-                                return
-                            except asyncio.TimeoutError:
-                                pass
                     tx_task = asyncio.create_task(ft8_tx_seq())
                 elif mode in ("PSK31", "RTTY"):
                     if tx_task and not tx_task.done(): continue
