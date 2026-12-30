@@ -61,7 +61,7 @@
     const me = myCall();
     if (!me) { alert("Enter your Callsign in the Plugins bar first."); return; }
     seq.active = true; seq.call = t.call;
-    seq.grid = /^[A-R]{2}[0-9]{2}$/.test(t.payload) ? t.payload : (t.grid || "");
+    seq.grid = !/^(RR73|73)$/.test(t.payload) ? t.payload : (t.grid || "");
     seq.snr = t.snr || "-10"; seq.logged = false;
     if (t.isReplyToMe && /^R?[+-]\d{2}$/.test(t.payload)) {
       const rpt = t.payload.replace(/^R/, "");
@@ -78,7 +78,7 @@
   function advanceSequencer(p) {
     if (!seq.active || !seq.auto || p.call !== seq.call || !p.isReplyToMe) return;
     const me = myCall(), pay = p.payload;
-    if (/^[A-R]{2}[0-9]{2}$/.test(pay)) {
+    if (!/^(RR73|73)$/.test(pay)) {
       seq.grid = pay; seq.stage = "REPORT"; transmitStage(`${p.call} ${me} ${p.snr || "-10"}`, "REPORT");
     } else if (/^[+-]\d{2}$/.test(pay)) {
       seq.snr = pay; seq.stage = "R_REPORT"; transmitStage(`${p.call} ${me} R${p.snr}`, "R+RPT");
@@ -108,7 +108,7 @@
         const parsed = parseFt8(txt, msg.data.snr ?? (mHdr ? mHdr[1] : ""));
         if (parsed) {
           const prev = targets.get(parsed.call) || {};
-          const audHz = Number(msg.data.hz || (mHdr ? mHdr[2] : 0)) || prev.audHz || 0; const merged = { ...prev, ...parsed, audHz, grid: /^[A-R]{2}[0-9]{2}$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() }; window.rackFt8Targets = targets;
+          const audHz = Number(msg.data.hz || (mHdr ? mHdr[2] : 0)) || prev.audHz || 0; const merged = { ...prev, ...parsed, audHz, grid: !/^(RR73|73)$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() }; window.rackFt8Targets = targets;
           targets.set(parsed.call, merged);
           advanceSequencer(merged);
         }

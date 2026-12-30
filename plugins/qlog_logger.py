@@ -98,6 +98,10 @@ async def run_plugin(ws_url: str, udp_host: str, udp_port: int) -> None:
 
             adif_payload = build_adif_record(data)
             sock.sendto(adif_payload.encode("utf-8"), (udp_host, udp_port))
+            import os
+            os.makedirs("logs", exist_ok=True)
+            with open("logs/wavedeck_qso.adi", "a", encoding="utf-8") as af:
+                af.write(adif_payload.splitlines()[-1] + "\n")
             log.info(f"Logged to QLog: {adif_payload.splitlines()[-1]}")
 
             await ws.send(json.dumps({
