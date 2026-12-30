@@ -286,51 +286,8 @@
         <button id="js8-launch" onclick="toggleDecoderMode('JS8')" title="Launch external JS8Call companion app">Launch JS8Call</button>
         <button id="js8-tog" style="display:none;" onclick="toggleDecoderMode('JS8')">JS8Call: OFF</button>
       </span>
-      <span style="display:flex;gap:5px;">
-        <button id="idx-cards-tog" class="active" onclick="toggleIdxPluginView()">View: Target Cards</button>
-        <button onclick="document.getElementById('decode-box').textContent=''; document.getElementById('reply-box').innerHTML='<span style=\'color:#8b949e; font-size:11px;\'>[Replies to My Call / RX Freq]\n</span>'">Clear Text</button>
-      </span>
     </div>
     <div id="rack-plugin-mount" style="padding:4px 0;"></div>
-    <div id="classic-plugin-pane">
-    <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:8px;">
-      <div id="decode-box" style="background:#05080c; border:1px solid #30363d; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#3fb950; white-space:pre-wrap;"></div>
-      <div id="reply-box" style="background:#080d14; border:1px solid #1f6feb88; border-radius:6px; padding:8px; min-height:150px; max-height:225px; overflow-y:auto; font-family:ui-monospace, monospace; font-size:13px; color:#ffe600; white-space:pre-wrap;"><span style="color:#8b949e; font-size:11px;">[Replies to My Call / RX Freq]
-</span></div>
-    </div>
-    <div id="qlog-bar" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
-      <strong style="color:var(--accent);">QLog:</strong>
-      <input id="qlog-call" type="text" placeholder="Click callsign..." style="width:110px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
-      <select id="qlog-mode" style="padding:4px 6px; font-size:12px;">
-        <option value="FT8">FT8</option><option value="FT4">FT4</option><option value="WSPR">WSPR</option>
-        <option value="JS8">JS8</option>
-        <option value="CW">CW</option>
-        <option value="PSK31">PSK31</option>
-        <option value="RTTY">RTTY</option>
-        <option value="SSB">SSB</option>
-      </select>
-      <input id="qlog-rst-s" type="text" value="-10" title="RST Sent" style="width:42px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace;">
-      <input id="qlog-rst-r" type="text" value="-10" title="RST Rcvd" style="width:42px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace;">
-      <input id="qlog-grid" type="text" placeholder="Grid" maxlength="6" style="width:54px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
-      <button onclick="sendQlogEntry()" style="background:#238636; color:#fff; border-color:#2ea043;">Log to QLog</button>
-      <span id="qlog-status" style="color:#3fb950; font-size:11px; margin-left:auto;"></span>
-    </div>
-    <div id="js8-tx-row" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:6px 8px; background:var(--sub); border:1px solid var(--border); border-radius:6px; font-size:12px;">
-      <strong style="color:#f85149;">TX:</strong>
-      <input id="my-call" type="text" value="N0CALL" title="Your Callsign" onchange="localStorage.setItem('wavedeck_mycall', this.value.toUpperCase())" style="width:68px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; font-weight:700; text-transform:uppercase;">
-      <input id="my-grid" type="text" value="FN31" maxlength="6" title="Your Maidenhead Grid" onchange="localStorage.setItem('wavedeck_mygrid', this.value.toUpperCase())" style="width:52px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 6px; font-family:ui-monospace, monospace; text-transform:uppercase;">
-      <button onclick="fillTxMacro('CQ')">CQ</button>
-      <button onclick="fillTxMacro('REPLY')">Reply</button>
-      <button onclick="fillTxMacro('RPT')">599</button>
-      <button onclick="fillTxMacro('73')">73</button>
-      <input id="js8-tx-input" type="text" placeholder="Select macro or type TX text..." style="flex:1; min-width:140px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:4px 8px; font-family:ui-monospace, monospace; font-size:12px;" onkeydown="if(event.key==='Enter') sendUnifiedTx()">
-      <button onclick="sendUnifiedTx()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Send TX</button>
-      <label title="Digital TX Audio Drive (adjust so FTdx10 ALC stays 0-2)" style="display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px;">Drive <input id="tx-drive" type="range" min="0" max="100" step="1" value="50" style="width:75px;" oninput="updateTxDriveUi(this.value)"><span id="tx-drv-lbl">50%</span></label>
-      <label title="Auto-advance FT8 QSO (CQ -> Report -> RR73 -> QLog)" style="display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px;"><input id="ft8-autoseq" type="checkbox" checked> Auto-Seq</label>
-      <span id="qso-seq-badge" style="font-size:11px; padding:2px 7px; border-radius:4px; background:#0d1117; border:1px solid #30363d; color:#8b949e; font-family:ui-monospace, monospace;">QSO: IDLE</span>
-      <button onclick="sendCmd({cmd:'PUBLISH', event:'modem.tx_abort', data:{}})" style="background:#da3633; color:#fff; border-color:#f85149;">Abort</button>
-    </div>
-    </div>
   </div>
 
   </div>
@@ -1830,10 +1787,7 @@ window.addEventListener("beforeunload", () => {
 <script src="rack-plugins.js"></script>
 <script>
 (() => {
-  let cardsView = true;
   const mountEl = document.getElementById("rack-plugin-mount");
-  const classicEl = document.getElementById("classic-plugin-pane");
-  const togBtn = document.getElementById("idx-cards-tog");
   if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
     const opts = {};
     window.registerRackPluginWidgets({}, {
@@ -1844,13 +1798,6 @@ window.addEventListener("beforeunload", () => {
     });
     window.mountRackPluginDrawer(mountEl);
   }
-  window.toggleIdxPluginView = () => {
-    cardsView = !cardsView;
-    if (mountEl) mountEl.style.display = cardsView ? "block" : "none";
-    if (classicEl) classicEl.style.display = cardsView ? "none" : "block";
-    if (togBtn) { togBtn.classList.toggle("active", cardsView); togBtn.textContent = cardsView ? "View: Target Cards" : "View: Classic Text"; }
-  };
-  if (classicEl) classicEl.style.display = "none";
 })();
 </script>
 </body>
