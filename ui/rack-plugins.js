@@ -102,10 +102,11 @@
       feed.push(entry); if (feed.length > 80) feed.shift();
       if (isMine) { replies.push(entry); if (replies.length > 30) replies.shift(); }
       if (proto === "FT8") {
-        const parsed = parseFt8(txt, msg.data.snr);
+        const mHdr = txt.match(/^\[[^|]+\|\s*([+-]?\d+)\s*dB\s*\|\s*(\d+)\s*Hz\]/i);
+        const parsed = parseFt8(txt, msg.data.snr ?? (mHdr ? mHdr[1] : ""));
         if (parsed) {
           const prev = targets.get(parsed.call) || {};
-          const hzMatch = txt.match(/\b(\d{3,4})\s*Hz\b/i); const audHz = Number(msg.data.hz || msg.data.freq || (hzMatch ? hzMatch[1] : 0)) || prev.audHz || 0; const merged = { ...prev, ...parsed, audHz, grid: /^[A-R]{2}[0-9]{2}$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() }; window.rackFt8Targets = targets;
+          const audHz = Number(msg.data.hz || (mHdr ? mHdr[2] : 0)) || prev.audHz || 0; const merged = { ...prev, ...parsed, audHz, grid: /^[A-R]{2}[0-9]{2}$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() }; window.rackFt8Targets = targets;
           targets.set(parsed.call, merged);
           advanceSequencer(merged);
         }
