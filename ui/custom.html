@@ -362,6 +362,10 @@
         <button id="btnSaveAsPreset" class="cockpit-btn" style="display:none;">＋ Save As</button>
         <button id="btnResetLayout" class="cockpit-btn" style="display:none;">↺ Reset</button>
         <button id="btnDeletePreset" class="cockpit-btn" style="display:none;border-color:#ef4444;color:#fca5a5;">🗑 Delete</button>
+        <button id="btnExportJson" class="cockpit-btn" style="display:none;" title="Download custom faceplates as JSON">⬇ Export JSON</button>
+        <button id="btnImportJson" class="cockpit-btn" style="display:none;" title="Import custom faceplates from JSON">⬆ Import JSON</button>
+        <button id="btnRestoreBackup" class="cockpit-btn" style="display:none;" title="Restore last auto-backup snapshot">⟲ Backup</button>
+        <input id="inputImportJson" type="file" accept=".json,application/json" style="display:none;" />
       </div>
 
       <div id="radioBadge" class="radio-badge">★ &nbsp;OL' GEEZER'S RADIO&nbsp; ★</div>
@@ -1742,6 +1746,10 @@
     document.getElementById("btnSaveAsPreset").style.display = ed ? "inline-flex" : "none";
     document.getElementById("btnResetLayout").style.display = ed && activePreset.builtin ? "inline-flex" : "none";
     document.getElementById("btnDeletePreset").style.display = ed && !activePreset.builtin ? "inline-flex" : "none";
+    ["btnExportJson", "btnImportJson", "btnRestoreBackup"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = ed ? "inline-flex" : "none";
+    });
   }
 
   function selectPreset(id) {
@@ -1876,6 +1884,41 @@
     if (!confirm(`Delete custom faceplate "${activePreset.name}"?`)) return;
     PAPI.deleteCustomPreset(activePreset.id);
     selectPreset("ol_geezer");
+  };
+
+  document.getElementById("btnExportJson").onclick = () => {
+    const data = JSON.stringify(PAPI.exportConfigBundle(), null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "wavedeck-faceplates-backup.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const fileIn = document.getElementById("inputImportJson");
+  document.getElementById("btnImportJson").onclick = () => fileIn && fileIn.click();
+  if (fileIn) {
+    fileIn.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const count = PAPI.importConfigBundle(await file.text());
+        selectPreset(PAPI.getInitialPresetId());
+        alert(`Imported ${count} custom faceplate(s).`);
+      } catch (err) {
+        alert("Import failed: " + err.message);
+      } finally {
+        fileIn.value = "";
+      }
+    };
+  }
+
+  document.getElementById("btnRestoreBackup").onclick = () => {
+    if (!confirm("Restore custom faceplates from your last automatic backup snapshot?")) return;
+    const count = PAPI.restoreAutoBackup();
+    selectPreset(PAPI.getInitialPresetId());
+    alert(`Restored ${count} faceplate(s) from auto-backup.`);
   };
 
   applyPresetChrome();

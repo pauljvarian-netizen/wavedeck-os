@@ -2,6 +2,7 @@
   "use strict";
 
   const PRESETS_KEY = "wavedeck_faceplate_presets";
+  const BACKUP_KEY = "wavedeck_faceplate_presets_backup";
   const ACTIVE_KEY = "wavedeck_active_faceplate_id";
 
   const BUILTIN_PRESETS = [
@@ -15,17 +16,9 @@
         upperMain: ["slide_rule"],
         upperStack: ["nixie_vfo", "amber_meter"],
         apron: [
-          "band_rotary",
-          "mode_rotary",
-          "main_flywheel",
-          "step_keys",
-          "toggle_nb",
-          "toggle_nr",
-          "toggle_atu",
-          "if_shift",
-          "notch_knob",
-          "dial_dimmer",
-          "meter_select",
+          "band_rotary", "mode_rotary", "main_flywheel", "step_keys",
+          "toggle_nb", "toggle_nr", "toggle_atu", "if_shift",
+          "notch_knob", "dial_dimmer", "meter_select",
         ],
       },
       widgetOpts: {},
@@ -40,13 +33,7 @@
       layout: {
         upperMain: ["waterfall_scope"],
         upperStack: ["plugin_bay", "macro_bank_upper"],
-        apron: [
-          "main_flywheel",
-          "tuning_step",
-          "dual_knob",
-          "rf_power",
-          "modern_dsp_keys",
-        ],
+        apron: ["main_flywheel", "tuning_step", "dual_knob", "rf_power", "modern_dsp_keys"],
       },
       widgetOpts: {
         waterfall_scope: { source: "rf", floorDb: -125 },
@@ -79,9 +66,7 @@
     },
   ];
 
-  function clone(obj) {
-    return JSON.parse(JSON.stringify(obj));
-  }
+  const clone = (obj) => JSON.parse(JSON.stringify(obj));
 
   function loadUserPresets() {
     try {
@@ -93,7 +78,9 @@
   }
 
   function saveUserPresets(list) {
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
+    const json = JSON.stringify(list);
+    localStorage.setItem(PRESETS_KEY, json);
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), presets: list }));
   }
 
   function getAllPresets() {
@@ -107,46 +94,65 @@
   function getInitialPresetId() {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get("preset");
-    if (fromUrl) {
-      localStorage.setItem(ACTIVE_KEY, fromUrl);
-      return fromUrl;
-    }
+    if (fromUrl) { localStorage.setItem(ACTIVE_KEY, fromUrl); return fromUrl; }
     if (params.get("mode") === "edit") return "custom_starter";
     return localStorage.getItem(ACTIVE_KEY) || "ol_geezer";
   }
 
-  function setActivePresetId(id) {
-    localStorage.setItem(ACTIVE_KEY, id);
-  }
+  const setActivePresetId = (id) => localStorage.setItem(ACTIVE_KEY, id);
 
   function saveCustomPreset(presetObj) {
     const users = loadUserPresets();
-    const idx = users.findIndex((p) => p.id === presetObj.id);
-    const clean = {
-      ...clone(presetObj),
-      builtin: false,
-    };
-    if (idx >= 0) users[idx] = clean;
-    else users.push(clean);
+    const clean = { ...clone(presetObj), builtin: false };
+    const idx = users.findIndex((p) => p.id === clean.id);
+    if (idx >= 0) users[idx] = clean; else users.push(clean);
     saveUserPresets(users);
     setActivePresetId(clean.id);
     return clean;
   }
 
   function deleteCustomPreset(id) {
-    const users = loadUserPresets().filter((p) => p.id !== id);
-    saveUserPresets(users);
+    saveUserPresets(loadUserPresets().filter((p) => p.id !== id));
     setActivePresetId("ol_geezer");
   }
 
+  function exportConfigBundle() {
+    return {
+      schema: "wavedeck-faceplates-v1",
+      exportedAt: new Date().toISOString(),
+      activePresetId: localStorage.getItem(ACTIVE_KEY) || "ol_geezer",
+      presets: loadUserPresets(),
+    };
+  }
+
+  function importConfigBundle(rawText) {
+    const parsed = JSON.parse(rawText);
+    const incoming = Array.isArray(parsed) ? parsed : parsed?.presets;
+    if (!Array.isArray(incoming)) throw new Error("Invalid WaveDeck preset JSON format.");
+    const users = loadUserPresets();
+    let count = 0;
+    incoming.forEach((p) => {
+      if (!p || !p.id || !p.layout || BUILTIN_PRESETS.some((b) => b.id === p.id)) return;
+      const clean = { ...clone(p), builtin: false };
+      const idx = users.findIndex((u) => u.id === clean.id);
+      if (idx >= 0) users[idx] = clean; else users.push(clean);
+      count++;
+    });
+    saveUserPresets(users);
+    if (parsed?.activePresetId) setActivePresetId(parsed.activePresetId);
+    return count;
+  }
+
+  function restoreAutoBackup() {
+    const raw = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null");
+    if (!raw || !Array.isArray(raw.presets)) return 0;
+    saveUserPresets(raw.presets);
+    return raw.presets.length;
+  }
+
   window.WaveDeckPresets = {
-    BUILTIN_PRESETS,
-    getAllPresets,
-    getPresetById,
-    getInitialPresetId,
-    setActivePresetId,
-    saveCustomPreset,
-    deleteCustomPreset,
-    clone,
+    BUILTIN_PRESETS, getAllPresets, getPresetById, getInitialPresetId,
+    setActivePresetId, saveCustomPreset, deleteCustomPreset,
+    exportConfigBundle, importConfigBundle, restoreAutoBackup, clone,
   };
 })();
