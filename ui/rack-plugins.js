@@ -105,7 +105,7 @@
         const parsed = parseFt8(txt, msg.data.snr);
         if (parsed) {
           const prev = targets.get(parsed.call) || {};
-          const merged = { ...prev, ...parsed, grid: /^[A-R]{2}[0-9]{2}$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() };
+          const hzMatch = txt.match(/\b(\d{3,4})\s*Hz\b/i); const audHz = Number(msg.data.hz || msg.data.freq || (hzMatch ? hzMatch[1] : 0)) || prev.audHz || 0; const merged = { ...prev, ...parsed, audHz, grid: /^[A-R]{2}[0-9]{2}$/.test(parsed.payload) ? parsed.payload : (prev.grid || ""), seenAt: Date.now() }; window.rackFt8Targets = targets;
           targets.set(parsed.call, merged);
           advanceSequencer(merged);
         }

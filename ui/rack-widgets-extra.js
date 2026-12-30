@@ -636,6 +636,23 @@
             const txX = Math.max(0, Math.min(W - 1, ((state.txAudioHz || 1500) / 3500) * W));
             sCtx.strokeStyle = "#ef4444"; sCtx.lineWidth = 1.5;
             sCtx.beginPath(); sCtx.moveTo(txX, 0); sCtx.lineTo(txX, sH); sCtx.stroke();
+            if (window.rackFt8Targets) {
+              const nowA = Date.now(), laneA = [-999, -999, -999];
+              sCtx.font = "bold 10px monospace";
+              [...window.rackFt8Targets.values()].filter((t) => t.audHz >= 300 && t.audHz <= 3000 && nowA - t.seenAt < 45000)
+                .map((t) => ({ t, px: (t.audHz / 3500) * W })).sort((a, b) => a.px - b.px)
+                .forEach(({ t, px }) => {
+                  const tw = sCtx.measureText(t.call).width + 6, x1 = px - tw / 2, x2 = px + tw / 2;
+                  const ln = laneA.findIndex((r) => x1 > r + 4);
+                  if (ln < 0) return;
+                  laneA[ln] = x2;
+                  const yT = 2 + ln * 13;
+                  sCtx.fillStyle = t.isReplyToMe ? "rgba(234,179,8,0.92)" : "rgba(15,118,110,0.9)";
+                  sCtx.fillRect(x1, yT, tw, 11);
+                  sCtx.fillStyle = t.isReplyToMe ? "#000" : "#fff";
+                  sCtx.fillText(t.call, x1 + 3, yT + 9);
+                });
+            }
             const sec = Math.floor(Date.now() / 1000);
             if (sec % 15 === 0 && wrap.dataset.lastTick !== String(sec)) {
               wrap.dataset.lastTick = String(sec);
