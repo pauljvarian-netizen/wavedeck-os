@@ -357,7 +357,7 @@
         const sWrap = document.createElement("div");
         sWrap.style.cssText = "display:none;flex-direction:column;align-items:center;gap:4px;width:100%;margin:auto 0;";
         const sLbl = document.createElement("div");
-        sLbl.style.cssText = "font:bold 10px monospace;color:#fbbf24;";
+        sLbl.style.cssText = "font:bold 11px monospace;color:#38bdf8;";
         const slider = document.createElement("input");
         slider.type = "range"; slider.min = "5"; slider.max = "100"; slider.step = "1"; slider.style.width = "82px";
 
@@ -397,6 +397,29 @@
           ctx.fillText(`${state.rfPower} W`, cx, 20);
           drawVintageKnob(ctx, cx, cy, 25, -135 + ((state.rfPower - 5) / 95) * 270, true);
         };
+      },
+    };
+
+    catalog.step_keys = {
+      title: "Modern Tuning Step Keys",
+      desc: "Illuminated pushbuttons for 10 Hz, 100 Hz, 1 kHz, and 5 kHz tuning steps",
+      zone: "apron",
+      group: "commands",
+      create(container) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:5px;padding:6px;background:#0b111c;border:1px solid #334155;border-radius:6px;width:132px;height:98px;align-items:center;box-sizing:border-box;";
+        const steps = [["10 Hz", 10], ["100 Hz", 100], ["1 kHz", 1000], ["5 kHz", 5000]];
+        const els = steps.map(([lbl, hz]) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cockpit-btn";
+          b.style.cssText = "justify-content:center;padding:6px 4px;font-size:10px;font-weight:700;";
+          b.textContent = lbl;
+          b.onclick = (e) => { if (!state.editMode) { e.stopPropagation(); state.stepHz = hz; ctxApi.renderAll(); } };
+          wrap.appendChild(b);
+          return { b, hz };
+        });
+        container.appendChild(wrap);
+        return () => els.forEach(({ b, hz }) => b.classList.toggle("active", state.stepHz === hz));
       },
     };
 
@@ -705,7 +728,8 @@
             b.type = "button";
             b.className = "cockpit-btn";
             b.style.cssText = `flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:4px 7px;border-left:3px solid ${accent};overflow:hidden;min-width:0;`;
-            b.innerHTML = `<span style="font-size:11px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${state.editMode ? "✎ " : ""}${item.label}</span><span style="font:700 8.5px monospace;color:${accent};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${formatSub(item)}</span>`;
+            const fTag = isUpper ? `<span style="color:#64748b;font-size:9px;margin-right:4px;">F${idx + 1}</span>` : "";
+            b.innerHTML = `<span style="font-size:11px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${state.editMode ? "✎ " : fTag}${item.label}</span><span style="font:700 8.5px monospace;color:${accent};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${formatSub(item)}</span>`;
             b.onclick = (e) => {
               e.stopPropagation();
               if (!state.editMode) { runMacro(item); return; }
@@ -718,6 +742,18 @@
         };
       },
     };
+
+    if (!window.wavedeckFKeyBound) {
+      window.wavedeckFKeyBound = true;
+      window.addEventListener("keydown", (e) => {
+        if (state.editMode || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const m = /^F([1-6])$/.exec(e.key);
+        if (!m) return;
+        const btns = document.querySelectorAll('[data-zone="upperStack"] button.cockpit-btn');
+        const targetBtn = btns[Number(m[1]) - 1];
+        if (targetBtn) { e.preventDefault(); targetBtn.click(); }
+      });
+    }
 
     catalog.macro_bank_upper = {
       ...catalog.macro_bank,

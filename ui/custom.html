@@ -160,7 +160,11 @@
       margin-bottom: 10px;
       font-family: ui-monospace, monospace;
     }
-    body.upper-eyebrow-3bay .vfo-eyebrow { display: flex; }
+    body.upper-contest-6040 .upper-slots {
+      grid-template-columns: 7fr 5fr;
+    }
+    body.upper-eyebrow-3bay .vfo-eyebrow,
+    body.upper-contest-6040 .vfo-eyebrow { display: flex; }
     .upper-slots > div { min-width: 0; }
 
     .right-inst-stack {
@@ -347,6 +351,7 @@
           <option value="classic_70_30">Deck: Classic 70/30</option>
           <option value="grid_3col">Deck: 3-Column Rack</option>
           <option value="eyebrow_3bay">Deck: Eyebrow + 3-Bay</option>
+          <option value="contest_60_40">Deck: Contest 60/40 + Eyebrow</option>
         </select>
         <select id="finishSelect" class="cockpit-btn" style="display:none;" title="Chassis Finish (User Presets)">
           <option value="dark-rack">Finish: Dark Rack</option>
@@ -717,6 +722,28 @@
   }
 
   function drawVintageKnob(ctx, cx, cy, r, angleDeg, pointer = false) {
+    if (document.body.classList.contains("finish-dark-rack")) {
+      ctx.fillStyle = "#090d16";
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 2.5, deg2rad(135), deg2rad(405)); ctx.stroke();
+      const rc = r * 0.78;
+      const g = ctx.createLinearGradient(cx - rc, cy - rc, cx + rc, cy + rc);
+      g.addColorStop(0, "#334155"); g.addColorStop(1, "#0f172a");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rc, 0, Math.PI * 2); ctx.fill();
+      const rad = deg2rad(angleDeg);
+      if (pointer) {
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.8; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(rad) * (rc * 0.25), cy + Math.sin(rad) * (rc * 0.25));
+        ctx.lineTo(cx + Math.cos(rad) * (r - 3), cy + Math.sin(rad) * (r - 3)); ctx.stroke(); ctx.lineCap = "butt";
+      } else {
+        ctx.fillStyle = "#020617"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(rad) * (rc * 0.58), cy + Math.sin(rad) * (rc * 0.58), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      return;
+    }
     ctx.fillStyle = "#16191e";
     ctx.strokeStyle = "#090b0e";
     ctx.lineWidth = 1.5;
@@ -1668,9 +1695,10 @@
   function applyPresetChrome() {
     const fin = activePreset.finish || "dark-rack";
     const uStyle = activePreset.upperStyle || "classic_70_30";
-    document.body.classList.remove("upper-grid-3col", "upper-eyebrow-3bay");
+    document.body.classList.remove("upper-grid-3col", "upper-eyebrow-3bay", "upper-contest-6040");
     if (uStyle === "grid_3col") document.body.classList.add("upper-grid-3col");
     if (uStyle === "eyebrow_3bay") document.body.classList.add("upper-eyebrow-3bay");
+    if (uStyle === "contest_60_40") document.body.classList.add("upper-contest-6040");
     document.body.classList.remove("finish-dark-rack", "finish-brushed-steel", "finish-vintage-bakelite");
     if (["dark-rack", "brushed-steel", "vintage-bakelite"].includes(fin)) {
       document.body.classList.add(`finish-${fin}`);
@@ -1731,14 +1759,15 @@
 
   function renderAll() {
     const eb = document.getElementById("vfoEyebrow");
-    if (eb && activePreset.upperStyle === "eyebrow_3bay") {
+    if (eb && (activePreset.upperStyle === "eyebrow_3bay" || activePreset.upperStyle === "contest_60_40")) {
       const mhz = (state.freqHz / 1e6).toFixed(6);
       const sPct = Math.round(Math.min(100, ((state.meters?.s_meter || 0) / 255) * 100));
       const pwrW = Math.round(((state.meters?.power || 0) / 255) * 100);
       const swr = (1.0 + ((state.meters?.swr || 0) / 255) * 3.0).toFixed(1);
+      const utc = new Date().toISOString().slice(11, 19) + " UTC";
       eb.innerHTML = `<span style="color:#94a3b8;font-size:11px;font-weight:700;">S-METER <strong style="color:#22c55e;">${sPct}%</strong> &nbsp;|&nbsp; PWR <strong style="color:#fbbf24;">${pwrW}W</strong> &nbsp;|&nbsp; SWR <strong style="color:#38bdf8;">${swr}:1</strong></span>`
         + `<span style="font-size:24px;font-weight:900;color:#38bdf8;letter-spacing:1.5px;text-shadow:0 0 10px rgba(56,189,248,0.5);">${mhz} <small style="font-size:12px;color:#fbbf24;">${state.mode}</small></span>`
-        + `<span style="color:#94a3b8;font-size:11px;font-weight:700;">STEP <strong style="color:#f8fafc;">${state.stepHz}Hz</strong> &nbsp;|&nbsp; ${state.nb ? "NB " : ""}${state.nr ? "NR" : "DSP RDY"}</span>`;
+        + `<span style="color:#94a3b8;font-size:11px;font-weight:700;"><strong style="color:#fbbf24;">${utc}</strong> &nbsp;|&nbsp; STEP <strong style="color:#f8fafc;">${state.stepHz}Hz</strong> &nbsp;|&nbsp; ${state.nb ? "NB " : ""}${state.nr ? "NR" : "DSP RDY"}</span>`;
     }
     activeRenderers.forEach((fn) => fn());
   }
