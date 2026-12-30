@@ -282,11 +282,20 @@ async def run_plugin(ws_url: str):
                     if tx_task and not tx_task.done(): continue
                     abort_ev.clear()
                     cycles = int(ed.get("repeat", 5))
-                    async def ft8_tx_seq(msg_txt=text, tone_hz=hz, max_c=cycles, drv=gain):
+                    parity = str(ed.get("parity", "")).lower()
+                    async def ft8_tx_seq(msg_txt=text, tone_hz=hz, max_c=cycles, drv=gain, par=parity):
                         wav = synth_ft8(msg_txt, tone_hz, drv)
                         for c in range(1, max_c + 1):
-                            rem = time.time() % 15.0
-                            wait_s = 0.05 if (c == 1 and rem <= 1.2) else (15.0 - rem)
+                            now = time.time()
+                            rem = now % 15.0
+                            slot_idx = int(now // 15)
+                            want_odd = 1 if par == "odd" else (0 if par == "even" else None)
+                            if want_odd is not None and (slot_idx % 2) != want_odd:
+                                wait_s = (15.0 - rem) + 15.0
+                            elif c == 1 and rem <= 1.2 and (want_odd is None or (slot_idx % 2) == want_odd):
+                                wait_s = 0.05
+                            else:
+                                wait_s = (15.0 - rem) + (15.0 if (want_odd is not None and ((slot_idx + 1) % 2) != want_odd) else 0.0)
                             await ws.send(json.dumps({"cmd": "PUBLISH", "event": "modem.decode",
                                 "data": {"protocol": "FT8", "text": f"[FT8 {c}/{max_c}] Armed for UTC slot in {wait_s:.1f}s: {msg_txt}\n"}}))
                             try:
