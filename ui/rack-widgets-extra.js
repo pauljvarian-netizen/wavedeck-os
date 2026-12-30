@@ -643,20 +643,28 @@
           if (wantMode === "rf" && window.rackRfSpots) {
             const now = Date.now(), spanHz = 48000, loHz = state.freqHz - spanHz / 2;
             wrap._pins = [];
-            sCtx.font = "bold 11px monospace";
-            window.rackRfSpots.forEach((sp) => {
-              if (!sp.freq_hz || now - sp.seenAt > 120000) return;
-              const px = ((sp.freq_hz - loHz) / spanHz) * W;
-              if (px < 10 || px > W - 10) return;
+            sCtx.font = "bold 10px monospace";
+            const visible = [...window.rackRfSpots.values()]
+              .filter((sp) => sp.freq_hz && now - sp.seenAt < 120000 && !/^(SSB|CW|RF)\s/.test(sp.call))
+              .map((sp) => ({ sp, px: ((sp.freq_hz - loHz) / spanHz) * W }))
+              .filter((it) => it.px >= 12 && it.px <= W - 12)
+              .sort((a, b) => a.px - b.px);
+            const laneRight = [-999, -999, -999];
+            visible.forEach(({ sp, px }) => {
+              const tw = sCtx.measureText(sp.call).width + 6;
+              const x1 = px - tw / 2, x2 = px + tw / 2;
+              const lane = laneRight.findIndex((r) => x1 > r + 4);
+              if (lane < 0) return;
+              laneRight[lane] = x2;
+              const yTop = 2 + lane * 13;
               const isSota = sp.source === "SOTA";
               sCtx.strokeStyle = isSota ? "#38bdf8" : "#fbbf24";
-              sCtx.beginPath(); sCtx.moveTo(px, 12); sCtx.lineTo(px, sH); sCtx.stroke();
-              const tw = sCtx.measureText(sp.call).width + 6;
-              sCtx.fillStyle = isSota ? "rgba(2,132,199,0.9)" : "rgba(180,83,9,0.9)";
-              sCtx.fillRect(px - tw / 2, 1, tw, 11);
+              sCtx.beginPath(); sCtx.moveTo(px, yTop + 11); sCtx.lineTo(px, sH); sCtx.stroke();
+              sCtx.fillStyle = isSota ? "rgba(2,132,199,0.92)" : "rgba(180,83,9,0.92)";
+              sCtx.fillRect(x1, yTop, tw, 11);
               sCtx.fillStyle = "#fff";
-              sCtx.fillText(sp.call, px - tw / 2 + 3, 10);
-              wrap._pins.push({ x1: px - tw / 2, x2: px + tw / 2, freq_hz: sp.freq_hz });
+              sCtx.fillText(sp.call, x1 + 3, yTop + 9);
+              wrap._pins.push({ x1, x2, freq_hz: sp.freq_hz });
             });
           }
           wfCtx.putImageData(rowImg, 0, 0);
