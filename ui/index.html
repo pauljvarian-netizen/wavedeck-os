@@ -288,6 +288,22 @@
       </span>
     </div>
     <div id="rack-plugin-mount" style="padding:4px 0;"></div>
+<script src="rack-plugins.js"></script>
+<script>
+(() => {
+  const mountEl = document.getElementById("rack-plugin-mount");
+  if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
+    const opts = {};
+    window.registerRackPluginWidgets({}, {
+      setFrequency: (hz) => { if (typeof sendCmd === "function") sendCmd({ cmd: "SET_FREQ", freq_hz: Math.round(hz) }); },
+      sendBus: (cmd, payload) => { if (typeof sendCmd === "function") sendCmd({ cmd, ...payload }); },
+      getWidgetOpt: (k, f, d) => (opts[k]?.[f] !== undefined ? opts[k][f] : d),
+      setWidgetOpt: (k, f, v) => { opts[k] = { ...(opts[k] || {}), [f]: v }; },
+    });
+    window.mountRackPluginDrawer(mountEl);
+  }
+})();
+</script>
   </div>
 
   </div>
@@ -1784,21 +1800,6 @@ window.addEventListener("beforeunload", () => {
   if (typeof ws !== "undefined" && ws && ws.readyState <= 1) ws.close(1000, "page_nav");
 });
 </script>
-<script src="rack-plugins.js"></script>
-<script>
-(() => {
-  const mountEl = document.getElementById("rack-plugin-mount");
-  if (window.registerRackPluginWidgets && window.mountRackPluginDrawer && mountEl) {
-    const opts = {};
-    window.registerRackPluginWidgets({}, {
-      setFrequency: (hz) => sendCmd({ cmd: "SET_FREQ", freq_hz: Math.round(hz) }),
-      sendBus: (cmd, payload) => sendCmd({ cmd, ...payload }),
-      getWidgetOpt: (k, f, d) => (opts[k]?.[f] !== undefined ? opts[k][f] : d),
-      setWidgetOpt: (k, f, v) => { opts[k] = { ...(opts[k] || {}), [f]: v }; },
-    });
-    window.mountRackPluginDrawer(mountEl);
-  }
-})();
-</script>
+
 </body>
 </html>
