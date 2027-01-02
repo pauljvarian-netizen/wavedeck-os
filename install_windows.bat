@@ -29,7 +29,8 @@ call venv\Scripts\activate.bat
 pip install --quiet --upgrade pip
 pip install --quiet -r requirements.txt
 
-echo [3/3] Creating Desktop shortcut...
+echo [3/3] Unblocking extracted files ^& creating Desktop shortcut...
+powershell -NoProfile -Command "Get-ChildItem -Path '%CD%' -Recurse | Unblock-File -ErrorAction SilentlyContinue"
 powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\WaveDeck OS.lnk'); $s.TargetPath = '%CD%\launchers\start_wavedeck_silent.vbs'; $s.WorkingDirectory = '%CD%'; $s.Save()"
 
 echo.
