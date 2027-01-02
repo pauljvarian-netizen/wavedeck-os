@@ -7,6 +7,20 @@ WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired w
 
 ![WaveDeck OS Cockpit & 60 FPS Waterfall](docs/images/cockpit-preview.png)
 
+## Quick Download for Testers (Windows & Linux — No Git Required)
+
+New to GitHub? You do **not** need `git` or developer tools to test WaveDeck OS:
+
+1. **Download the Release ZIP:** Go to the [**Latest Release Page**](https://github.com) and download **`WaveDeck-OS-v0.9.1-beta.zip`**.
+2. **Extract the Folder:** Right-click the downloaded ZIP file and choose **Extract All...** (Windows) or **Extract Here** (Linux).
+3. **Run the One-Click Installer:**
+   - **Windows 10 / 11:** Double-click **`install_windows.bat`** inside the extracted folder. It installs dependencies, creates a **WaveDeck OS** Desktop shortcut, and opens the cockpit in your browser.
+   - **Linux (Mint / Ubuntu / Debian):** Right-click **`install_linux.sh`** -> **Run as a Program** (or run `./install_linux.sh` in a terminal). It configures USB serial permissions, sets up the environment, creates your Desktop icon, and opens the cockpit.
+
+*(No radio plugged in yet? Just pick **Hardware-Free Demo Mode (`--sim`)** in the **Setup** menu when the cockpit opens!)*
+
+---
+
 ## Why WaveDeck OS?
 Amateur radio software has been trapped for decades in 1990s desktop UI paradigms, vendor-locked black boxes, and brittle chains of virtual COM ports and audio cables. **WaveDeck OS** is built on a different philosophy:
 
