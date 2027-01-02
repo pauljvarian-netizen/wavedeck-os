@@ -77,6 +77,8 @@ class RigDriver:
             "rf_gain": 255,
             "nb": False,
             "nr": False,
+            "if_shift": 0,
+            "notch": 0,
             "alc_raw": 0,
             "po_raw": 0,
             "swr_raw": 0,
@@ -331,6 +333,12 @@ class RigDriver:
                 self.state["freq_hz"], self.state["freq_b_hz"] = self.state["freq_b_hz"], self.state["freq_hz"]
             elif action == "vfo_a_to_b":
                 self.state["freq_b_hz"] = self.state["freq_hz"]
+            elif action == "set_if_shift":
+                self.state["if_shift"] = int(kwargs.get("val", 0))
+            elif action == "set_notch_off":
+                self.state["notch"] = 0
+            elif action == "set_notch_freq":
+                self.state["notch"] = int(kwargs.get("val", int(kwargs.get("step", 0)) * 10))
             return True
 
         tpl = self.write_cmds.get(action)

@@ -183,7 +183,7 @@
           const ang = a0 + (a1 - a0) * norm;
           ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * (r + 4), cy + Math.sin(ang) * (r + 4)); ctx.stroke();
-          ctx.fillStyle = "#94a3b8"; ctx.font = "bold 9px monospace"; ctx.textAlign = "left";
+          ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 11px monospace"; ctx.textAlign = "left";
           ctx.fillText((METRIC_META[key]?.label || key).toUpperCase(), 6, 12);
           ctx.fillStyle = "#f8fafc"; ctx.textAlign = "right"; ctx.fillText(valTxt, W - 6, 12);
         };
@@ -361,11 +361,15 @@
             rfR.rng.value = String(state.rfGain); rfR.valEl.textContent = state.rfGain + "%";
             return;
           }
-          const w = 96, h = 76;
+          const w = 118, h = 104;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2, cy = h * 0.56;
-          ctx.fillStyle = "#94a3b8"; ctx.font = "8px monospace"; ctx.textAlign = "center";
-          ctx.fillText(`RF:${state.rfGain}% AF:${state.afGain}%`, cx, 9);
+          const cx = w / 2, cy = 66;
+          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("RF / AF GAIN", cx, 12);
+          ctx.fillStyle = "#090d16"; ctx.beginPath(); ctx.roundRect(cx - 52, 17, 104, 18, 4); ctx.fill();
+          ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = "#fbbf24"; ctx.font = "bold 10px monospace";
+          ctx.fillText(`RF ${state.rfGain}% · AF ${state.afGain}%`, cx, 29);
           drawVintageKnob(ctx, cx, cy, 26, -135 + (state.rfGain / 100) * 270, true);
           drawVintageKnob(ctx, cx, cy, 15, -135 + (state.afGain / 100) * 270, true);
         };
@@ -379,7 +383,7 @@
       create(container) {
         if (state.rfPower === undefined) state.rfPower = 50;
         const wrap = document.createElement("div");
-        wrap.style.cssText = "width:92px;height:98px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 2px;box-sizing:border-box;";
+        wrap.style.cssText = "width:116px;height:114px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 2px;box-sizing:border-box;";
 
         const modeSel = document.createElement("select");
         modeSel.style.cssText = "font-size:9px;padding:0 2px;background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:3px;";
@@ -424,13 +428,15 @@
             return;
           }
           sWrap.style.display = "none"; canvas.style.display = "block";
-          const w = 88, h = state.editMode ? 78 : 94;
+          const w = 112, h = state.editMode ? 92 : 110;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2, cy = h * 0.6;
-          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText("RF POWER", cx, 10);
-          ctx.fillStyle = "#fbbf24"; ctx.font = "bold 9px monospace";
-          ctx.fillText(`${state.rfPower} W`, cx, 20);
+          const cx = w / 2, cy = state.editMode ? 60 : 70;
+          ctx.fillStyle = "#f8fafc"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("RF POWER", cx, 12);
+          ctx.fillStyle = "#090d16"; ctx.beginPath(); ctx.roundRect(cx - 34, 17, 68, 19, 4); ctx.fill();
+          ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = "#fbbf24"; ctx.font = "bold 12px monospace";
+          ctx.fillText(`${state.rfPower} W`, cx, 30.5);
           drawVintageKnob(ctx, cx, cy, 25, -135 + ((state.rfPower - 5) / 95) * 270, true);
         };
       },

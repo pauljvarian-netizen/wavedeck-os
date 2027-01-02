@@ -38,4 +38,3 @@ commands:
 
   write:
     set_rf_power: "PC1{watts:03d};"
-    vfo_swap: "AB;"

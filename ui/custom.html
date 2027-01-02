@@ -1178,15 +1178,16 @@
         });
 
         return () => {
-          const w = 136, h = 112;
+          const w = 148, h = 120;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.56, n = BAND_SPECS.length;
+          const cx = w / 2.0, cy = h * 0.57, n = BAND_SPECS.length;
           const activeIdx = getIdx();
 
-          ctx.fillStyle = "#e2e8f0";
-          ctx.font = "bold 9px sans-serif";
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("BAND SELECT", cx, 11);
+          ctx.fillText("BAND SELECT", cx, 13);
+          ctx.font = "bold 10px sans-serif";
 
           BAND_SPECS.forEach(([lbl], i) => {
             const rad = deg2rad(-140.0 + (280.0 * i) / (n - 1) - 90.0);
@@ -1231,15 +1232,16 @@
         });
 
         return () => {
-          const w = 134, h = 98;
+          const w = 152, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.62;
+          const cx = w / 2.0, cy = h * 0.64;
           const activeIdx = getIdx();
 
           ctx.fillStyle = "#f8fafc";
-          ctx.font = "bold 9px sans-serif";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("MODE SELECT", cx, 11);
+          ctx.fillText("MODE SELECT", cx, 13);
+          ctx.font = "bold 10px sans-serif";
 
           modes.forEach((lbl, i) => {
             const rad = deg2rad(angles[i] - 90.0);
@@ -1323,15 +1325,16 @@
         });
 
         return () => {
-          const w = 116, h = 98;
+          const w = 132, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.62;
+          const cx = w / 2.0, cy = h * 0.64;
           const activeIdx = getIdx();
 
-          ctx.fillStyle = "#e2e8f0";
-          ctx.font = "bold 9px sans-serif";
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("TUNING STEP", cx, 11);
+          ctx.fillText("TUNING STEP", cx, 13);
+          ctx.font = "bold 10px sans-serif";
 
           options.forEach(([lbl], i) => {
             const rad = deg2rad(angles[i] - 90.0);
@@ -1378,36 +1381,46 @@
         container.appendChild(canvas);
 
         bindRotaryInteraction(canvas, {
-          onStep(dir) { setIfShift(state.ifShiftHz + dir * 40); },
+          onStep(dir) { setIfShift(state.ifShiftHz + dir * 100); },
           onDragDelta(dy) { setIfShift(state.ifShiftHz + Math.round(dy * 10)); },
           onRightClick() { setIfShift(0); },
         });
 
         return () => {
-          const w = 96, h = 98;
+          const w = 116, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.60;
+          const cx = w / 2.0, cy = 72;
 
           ctx.fillStyle = "#f8fafc";
-          ctx.font = "bold 9px sans-serif";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("IF SHIFT", cx, 11);
+          ctx.fillText("IF SHIFT", cx, 13);
 
-          ctx.font = "bold 8px sans-serif";
-          ctx.fillStyle = state.ifShiftHz !== 0 ? "#fbbf24" : "#94a3b8";
+          const pillW = 76, pillH = 19, pillX = cx - pillW / 2, pillY = 19;
+          ctx.fillStyle = "#090d16";
+          ctx.beginPath();
+          ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+          ctx.fill();
+          ctx.strokeStyle = state.ifShiftHz !== 0 ? "#fbbf24" : "#334155";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.font = "bold 12px monospace";
+          ctx.fillStyle = state.ifShiftHz !== 0 ? "#fbbf24" : "#cbd5e1";
           const lbl = state.ifShiftHz === 0
             ? "0 Hz"
-            : `${state.ifShiftHz > 0 ? "+" : ""}${state.ifShiftHz}`;
-          ctx.fillText(lbl, cx, 23);
+            : `${state.ifShiftHz > 0 ? "+" : ""}${state.ifShiftHz} Hz`;
+          ctx.fillText(lbl, cx, pillY + 13.5);
 
           ctx.fillStyle = "#cbd5e1";
+          ctx.font = "bold 10px sans-serif";
           ctx.textAlign = "left";
-          ctx.fillText("-1.2k", 4, h - 6);
+          ctx.fillText("-1.2k", 4, h - 5);
           ctx.textAlign = "right";
-          ctx.fillText("+1.2k", w - 4, h - 6);
+          ctx.fillText("+1.2k", w - 4, h - 5);
 
           const ang = (state.ifShiftHz / 1200.0) * 135.0 - 90.0;
-          drawVintageKnob(ctx, cx, cy, 22.0, ang, true);
+          drawVintageKnob(ctx, cx, cy, 23.0, ang, true);
         };
       },
     },
@@ -1422,8 +1435,8 @@
 
         bindRotaryInteraction(canvas, {
           onStep(dir) {
-            if (dir > 0) setNotch(state.notchHz === 0 ? 100 : state.notchHz + 50);
-            else setNotch(state.notchHz <= 100 ? 0 : state.notchHz - 50);
+            if (dir > 0) setNotch(state.notchHz === 0 ? 100 : state.notchHz + 100);
+            else setNotch(state.notchHz <= 100 ? 0 : state.notchHz - 100);
           },
           onDragDelta(dy) {
             const base = state.notchHz === 0 && dy > 0 ? 100 : state.notchHz;
@@ -1433,28 +1446,38 @@
         });
 
         return () => {
-          const w = 96, h = 98;
+          const w = 116, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.60;
+          const cx = w / 2.0, cy = 72;
 
           ctx.fillStyle = "#f8fafc";
-          ctx.font = "bold 9px sans-serif";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("NOTCH", cx, 11);
+          ctx.fillText("NOTCH", cx, 13);
 
-          ctx.font = "bold 8px sans-serif";
-          ctx.fillStyle = state.notchHz > 0 ? "#fbbf24" : "#94a3b8";
-          ctx.fillText(state.notchHz === 0 ? "OFF" : `${state.notchHz} Hz`, cx, 23);
+          const pillW = 76, pillH = 19, pillX = cx - pillW / 2, pillY = 19;
+          ctx.fillStyle = "#090d16";
+          ctx.beginPath();
+          ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+          ctx.fill();
+          ctx.strokeStyle = state.notchHz > 0 ? "#fbbf24" : "#334155";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.font = "bold 12px monospace";
+          ctx.fillStyle = state.notchHz > 0 ? "#fbbf24" : "#cbd5e1";
+          ctx.fillText(state.notchHz === 0 ? "OFF" : `${state.notchHz} Hz`, cx, pillY + 13.5);
 
           ctx.fillStyle = "#cbd5e1";
+          ctx.font = "bold 10px sans-serif";
           ctx.textAlign = "left";
-          ctx.fillText("OFF", 6, h - 6);
+          ctx.fillText("OFF", 6, h - 5);
           ctx.textAlign = "right";
-          ctx.fillText("3kHz", w - 6, h - 6);
+          ctx.fillText("3kHz", w - 4, h - 5);
 
           const frac = state.notchHz === 0 ? 0.0 : state.notchHz / 3000.0;
-          const ang = -135.0 + frac * 270.0 - 90.0;
-          drawVintageKnob(ctx, cx, cy, 22.0, ang, true);
+          const ang = frac * 270.0 - 225.0;
+          drawVintageKnob(ctx, cx, cy, 23.0, ang, false);
         };
       },
     },
@@ -1473,19 +1496,20 @@
         };
 
         bindRotaryInteraction(canvas, {
-          onStep(dir) { setDimmer(state.backlight + dir * 0.06); },
+          onStep(dir) { setDimmer(state.backlight + dir * 0.10); },
           onDragDelta(dy) { setDimmer(state.backlight + dy * 0.008); },
         });
 
         return () => {
-          const w = 96, h = 98;
+          const w = 112, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.58;
+          const cx = w / 2.0, cy = h * 0.60;
 
-          ctx.fillStyle = "#e2e8f0";
-          ctx.font = "bold 9px sans-serif";
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("DIAL DIMMER", cx, 11);
+          ctx.fillText("DIAL DIMMER", cx, 13);
+          ctx.font = "bold 10px sans-serif";
 
           ctx.fillStyle = "#94a3b8";
           ctx.textAlign = "left";
@@ -1528,15 +1552,16 @@
         });
 
         return () => {
-          const w = 146, h = 98;
+          const w = 164, h = 114;
           const ctx = setupHiDpiCanvas(canvas, w, h);
-          const cx = w / 2.0, cy = h * 0.64;
+          const cx = w / 2.0, cy = h * 0.65;
           const activeIdx = getIdx();
 
           ctx.fillStyle = "#f8fafc";
-          ctx.font = "bold 9px sans-serif";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("METER SELECT", cx, 10);
+          ctx.fillText("METER SELECT", cx, 13);
+          ctx.font = "bold 10px sans-serif";
 
           modes.forEach((lbl, i) => {
             const rad = deg2rad(angles[i] - 90.0);
@@ -1577,9 +1602,9 @@
           const isOn = !!getState();
 
           ctx.fillStyle = "#f8fafc";
-          ctx.font = "bold 9px sans-serif";
+          ctx.font = "bold 11px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(label, cx, 11);
+          ctx.fillText(label, cx, 13);
 
           ctx.fillStyle = "#cbd5e1";
           ctx.strokeStyle = "#1e293b";
@@ -1588,7 +1613,7 @@
           ctx.fill();
           ctx.stroke();
 
-          ctx.font = "bold 8px sans-serif";
+          ctx.font = "bold 9px sans-serif";
           ctx.fillStyle = isOn ? "#b45309" : "#1e293b";
           ctx.fillText(momentary ? "TUNE" : "ON", cx, cy - 13);
           ctx.fillStyle = isOn ? "#475569" : "#0f172a";

@@ -1,4 +1,4 @@
-extends: "base/yaesu_ascii_8digit.yaml"
+extends: "base/yaesu_ascii_9digit.yaml"
 
 meta:
   manufacturer: Yaesu
@@ -13,3 +13,6 @@ capabilities:
   freq_max_hz: 470000000
   min_power_watts: 5
   max_power_watts: 100
+
+modes:
+  C4FM: "E"

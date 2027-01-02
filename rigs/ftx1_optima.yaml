@@ -38,5 +38,4 @@ commands:
 
   write:
     set_rf_power: "PC2{watts:03d};"
-    vfo_swap: "AB;"
     atu_tune: "AC103;"
