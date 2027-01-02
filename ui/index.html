@@ -163,7 +163,7 @@
         </select>
         <button onclick="const d=document.getElementById('layout-drawer'); d.style.display=d.style.display==='none'?'flex':'none'">Layout</button>
         <span style="width:1px; height:18px; background:var(--border); margin:0 2px;"></span>
-        <button onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
+        <button id="setup-btn" onclick="openSetupModal()" title="Configure Rig, Serial Port, SDR & Callsign">Setup</button>
         <button id="guide-btn" onclick="toggleGuideDrawer()" style="border-color:#388bfd; color:#58a6ff; font-weight:700;" title="In-Cockpit Quick-Start Guide, Hotkeys & Interactive Tour">? Guide</button>
         <span id="usb-badge" class="badge">USB AUDIO: --</span>
         <span id="conn-badge" class="badge">OFFLINE</span>
@@ -1082,6 +1082,13 @@
         }
       }
 
+      if (d.sim && !window._simGuideChecked) {
+        window._simGuideChecked = true;
+        if (!localStorage.getItem("wavedeck_sim_tour_skip") && !window._setupTourStarted) {
+          window._setupTourStarted = true;
+          setTimeout(() => openFirstRunGuide("sim"), 350);
+        }
+      }
       document.getElementById("rig-model").textContent = d.model + (d.sim ? " (SIM)" : "");
       renderInteractiveVfo(d.freq_hz);
       document.querySelectorAll("#band-buttons button").forEach(b => {
@@ -1428,7 +1435,7 @@
         <label>Station Callsign<input id="set-call" type="text" maxlength="12" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
         <label>Grid Square<input id="set-grid" type="text" maxlength="6" style="width:100%; box-sizing:border-box; margin-top:3px; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:6px; padding:6px; text-transform:uppercase;"></label>
       </div>
-      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding-top:2px;">
+      <label id="set-rigctld-row" style="display:flex; align-items:center; gap:8px; cursor:pointer; border-radius:6px; padding:4px;">
         <input id="set-rigctld" type="checkbox" checked style="width:15px; height:15px; accent-color:var(--accent);">
         <span>Enable <strong>rigctld</strong> TCP Bridge (<code>127.0.0.1:4532</code> — Nexus, OpenHamClock, WSJT-X)</span>
       </label>
@@ -1465,8 +1472,9 @@ function populateSetupModal(info) {
   if (cfg.callsign && cfg.callsign !== "N0CALL") { { const _e = document.getElementById("rpMyCall"); if (_e) _e.value = cfg.callsign; } localStorage.setItem("wavedeck_mycall", cfg.callsign); }
   if (cfg.grid) { { const _e = document.getElementById("rpMyGrid"); if (_e) _e.value = cfg.grid; } localStorage.setItem("wavedeck_mygrid", cfg.grid); }
   document.getElementById("set-rigctld").checked = cfg.rigctld_enabled !== false;
-  if (!info.configured && ((document.getElementById("rpMyCall") || {}).value || "N0CALL") === "N0CALL") {
-    document.getElementById("setup-modal").style.display = "flex";
+  if (!info.configured && !window._setupTourStarted) {
+    window._setupTourStarted = true;
+    setTimeout(() => openFirstRunGuide("first_run"), 400);
   }
 }
 function onRigSelectChange() {
@@ -1582,14 +1590,35 @@ function saveSetupModal() {
     { el: "#card-plugins", title: "3. Built-In Digital Decoders & QLog", desc: "Pick CW, FT8, FT4, WSPR, PSK31, or RTTY—Auto-Rig Mode sets your radio automatically. Click any decoded callsign to stage a reply and log to QLog." },
     { el: "#rem-aud-btn", title: "4. On-Demand Remote Voice & Safety", desc: "Click Remote Voice: ON to stream 16 kHz WebAudio RX/TX over LAN or Tailscale. Press Esc anytime for instant emergency TX abort." }
   ];
+  const SETUP_TOUR_STEPS = [
+    { el: "#setup-btn", title: "1. Open Station & Rig Setup", desc: "Welcome to WaveDeck OS! Click the highlighted Setup button (or Next) to configure your transceiver, COM port, SDR panadapter, and CAT bridge.", onEnter() { closeSetupModal(); } },
+    { el: "#set-rig", title: "2. Choose Your Transceiver Profile", desc: "Pick your radio from 25 declarative YAML profiles (FTdx10, FTdx101MP, FTX-1, FT-991A, IC-7300, etc.) or Demo Mode—no Flrig or Hamlib required.", onEnter() { if (document.getElementById("setup-modal").style.display !== "flex") openSetupModal(); } },
+    { el: "#set-port", title: "3. Select Serial / CAT COM Port", desc: "Select your radio USB CAT port (/dev/ttyUSB* on Linux). On Windows dual-UART radios, always choose the Enhanced COM Port—never the Standard DTR/RTS keying port.", onEnter() { document.getElementById("set-port").disabled = false; } },
+    { el: "#set-sdr", title: "4. Pick Your SDR Panadapter", desc: "Select SDRplay (RSP1B/RSPdx) or RTL-SDR for the 60 FPS wideband waterfall, or choose None for CAT & USB audio operation without an SDR.", onEnter() { document.getElementById("set-sdr").disabled = false; } },
+    { el: "#set-rigctld-row", title: "5. Enable rigctld TCP Bridge (127.0.0.1:4532)", desc: "Keep this checked so external loggers and maps (OpenHamClock, QLog, WSJT-X, JS8Call) can share your radio CAT connection simultaneously with zero port conflicts.", onEnter() { onRigSelectChange(); } }
+  ];
+  let _activeTour = TOUR_STEPS;
+  let _tourMode = "cockpit";
+  let _tourReason = "manual";
   let _tourIdx = 0;
   let _tourHighlighted = null;
+
+  function openFirstRunGuide(reason) {
+    toggleGuideDrawer(true);
+    showGuideTab("flow");
+    const w = document.getElementById("guide-sim-skip-wrap");
+    if (w) w.style.display = (reason === "sim") ? "flex" : "none";
+  }
 
   function toggleGuideDrawer(forceState) {
     const d = document.getElementById("guide-drawer");
     if (!d) return;
     const show = (typeof forceState === "boolean") ? forceState : (d.style.display === "none" || !d.style.display);
     d.style.display = show ? "flex" : "none";
+    if (!show) {
+      const c = document.getElementById("guide-sim-skip-chk");
+      if (c && c.checked) localStorage.setItem("wavedeck_sim_tour_skip", "1");
+    }
   }
 
   function showGuideTab(tab) {
@@ -1611,14 +1640,14 @@ function saveSetupModal() {
 
   function _renderTourStep() {
     _clearTourHighlight();
-    const step = TOUR_STEPS[_tourIdx];
+    const step = _activeTour[_tourIdx]; if (step && step.onEnter) step.onEnter();
     const box = document.getElementById("tour-box");
     if (!step || !box) return;
-    document.getElementById("tour-step-lbl").textContent = `Step ${_tourIdx + 1} of ${TOUR_STEPS.length}`;
+    document.getElementById("tour-step-lbl").textContent = `${_tourMode === "setup" ? "Setup · " : ""}Step ${_tourIdx + 1} of ${_activeTour.length}`;
     document.getElementById("tour-title").textContent = step.title;
     document.getElementById("tour-desc").textContent = step.desc;
-    document.getElementById("tour-next-btn").textContent = (_tourIdx === TOUR_STEPS.length - 1) ? "Finish ✓" : "Next →";
-    box.style.display = "block";
+    document.getElementById("tour-next-btn").textContent = (_tourIdx === _activeTour.length - 1) ? "Finish ✓" : "Next →";
+    const sw = document.getElementById("tour-sim-skip-wrap"); if (sw) sw.style.display = (_tourMode === "setup" && _tourReason === "sim") ? "flex" : "none"; box.style.display = "block";
     const target = document.querySelector(step.el);
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1628,14 +1657,11 @@ function saveSetupModal() {
     }
   }
 
-  function startCockpitTour(manual) {
-    if (manual) toggleGuideDrawer(false);
-    _tourIdx = 0;
-    _renderTourStep();
-  }
+  function startSetupTour(manual, reason = "manual") { if (manual) toggleGuideDrawer(false); _activeTour = SETUP_TOUR_STEPS; _tourMode = "setup"; _tourReason = reason; _tourIdx = 0; _renderTourStep(); }
+  function startCockpitTour(manual) { if (manual) toggleGuideDrawer(false); _activeTour = TOUR_STEPS; _tourMode = "cockpit"; _tourReason = "manual"; _tourIdx = 0; _renderTourStep(); }
 
   function nextCockpitTourStep() {
-    if (_tourIdx + 1 < TOUR_STEPS.length) {
+    if (_tourIdx + 1 < _activeTour.length) {
       _tourIdx++;
       _renderTourStep();
     } else {
@@ -1647,12 +1673,14 @@ function saveSetupModal() {
     _clearTourHighlight();
     const box = document.getElementById("tour-box");
     if (box) box.style.display = "none";
-    localStorage.setItem("wavedeck_tour_seen_v1", "1");
+    if (_tourMode === "setup") { onRigSelectChange(); const c = document.getElementById("tour-sim-skip-chk"); if (c && c.checked) localStorage.setItem("wavedeck_sim_tour_skip", "1"); } else { localStorage.setItem("wavedeck_tour_seen_v1", "1"); }
   }
 
   window.toggleGuideDrawer = toggleGuideDrawer;
   window.showGuideTab = showGuideTab;
+  window.startSetupTour = startSetupTour;
   window.startCockpitTour = startCockpitTour;
+  document.getElementById("setup-btn").addEventListener("click", () => { if (_tourMode === "setup" && _tourIdx === 0 && document.getElementById("tour-box").style.display === "block") setTimeout(() => { _tourIdx = 1; _renderTourStep(); }, 120); });
   window.nextCockpitTourStep = nextCockpitTourStep;
   window.endCockpitTour = endCockpitTour;
 
@@ -1666,7 +1694,8 @@ function saveSetupModal() {
   <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid #30363d; background:#161b22;">
     <strong style="font-size:14px; color:#58a6ff;">WaveDeck OS — Cockpit Guide</strong>
     <div style="display:flex; gap:6px;">
-      <button onclick="startCockpitTour(true)" style="background:#1f6feb; color:#fff; border-color:#388bfd; font-size:11px;">Start 20s Tour</button>
+      <button onclick="startSetupTour(true)" style="background:#238636; color:#fff; border-color:#2ea043; font-size:11px;">Setup Tour</button>
+      <button onclick="startCockpitTour(true)" style="background:#1f6feb; color:#fff; border-color:#388bfd; font-size:11px;">Cockpit Tour</button>
       <button onclick="toggleGuideDrawer(false)" style="font-size:11px;">✕</button>
     </div>
   </div>
@@ -1677,6 +1706,17 @@ function saveSetupModal() {
   </div>
   <div style="padding:14px; overflow-y:auto; flex:1; line-height:1.5;">
     <div id="gtab-flow">
+      <div style="margin-bottom:12px; padding:11px; background:#0d1f38; border:1px solid #388bfd; border-radius:6px;">
+        <strong style="color:#58a6ff; font-size:13px;">Start Here: Station &amp; Radio Setup</strong>
+        <p style="margin:5px 0 8px; color:#c9d1d9; font-size:12px;">New to WaveDeck OS? Configure your transceiver profile, serial/COM port, SDR panadapter, and <code>rigctld</code> bridge first.</p>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button onclick="toggleGuideDrawer(false); openSetupModal();" style="background:#238636; color:#fff; border-color:#2ea043; font-size:11px; font-weight:700;">Open Station Setup</button>
+          <button onclick="startSetupTour(true)" style="background:#1f6feb; color:#fff; border-color:#388bfd; font-size:11px;">Guided Setup Tour</button>
+        </div>
+        <label id="guide-sim-skip-wrap" style="display:none; align-items:center; gap:6px; margin-top:8px; font-size:11px; color:#8b949e; cursor:pointer;">
+          <input id="guide-sim-skip-chk" type="checkbox" onchange="if(this.checked) localStorage.setItem('wavedeck_sim_tour_skip','1'); else localStorage.removeItem('wavedeck_sim_tour_skip');"> Don't auto-open Guide in Sim mode
+        </label>
+      </div>
       <div style="margin-bottom:12px; padding:10px; background:#161b22; border:1px solid #30363d; border-radius:6px;">
         <strong style="color:#3fb950;">1. Digital Modes (FT8 / JS8 / CW / PSK)</strong>
         <ul style="margin:6px 0 0 16px; padding:0; color:#c9d1d9;">
@@ -1733,7 +1773,8 @@ function saveSetupModal() {
   </div>
   <div id="tour-title" style="font-weight:700; font-size:14px; margin-bottom:4px;"></div>
   <div id="tour-desc" style="font-size:12px; color:#c9d1d9; line-height:1.45; margin-bottom:10px;"></div>
-  <div style="display:flex; justify-content:flex-end; gap:6px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+    <label id="tour-sim-skip-wrap" style="display:none; align-items:center; gap:5px; font-size:11px; color:#8b949e; cursor:pointer;"><input id="tour-sim-skip-chk" type="checkbox"> Don't auto-show in Sim</label>
     <button id="tour-next-btn" onclick="nextCockpitTourStep()" style="background:#1f6feb; color:#fff; border-color:#388bfd;">Next →</button>
   </div>
 </div>
