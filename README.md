@@ -11,7 +11,7 @@ WaveDeck OS is a lightweight, headless radio & SDR daemon (`wavedeckd`) paired w
 
 New to GitHub? You do **not** need `git` or developer tools to test WaveDeck OS:
 
-1. **Download the Release ZIP:** Go to the [**Latest Release Page**](../../releases/latest) and download **`WaveDeck-OS-v0.9.1-beta.zip`**.
+1. **Download the Release ZIP:** Click [**Download WaveDeck-OS-v0.9.1-beta.zip**](../../releases/latest/download/WaveDeck-OS-v0.9.1-beta.zip) *(or view the [Release Notes](../../releases/latest))*.
 2. **Extract the Folder:** Right-click the downloaded ZIP file and choose **Extract All...** (Windows) or **Extract Here** (Linux).
 3. **Run the One-Click Installer:**
    - **Windows 10 / 11:** Double-click **`install_windows.bat`** inside the extracted folder. It installs dependencies, creates a **WaveDeck OS** Desktop shortcut, and opens the cockpit in your browser.
